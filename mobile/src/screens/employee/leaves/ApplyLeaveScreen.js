@@ -169,13 +169,13 @@ const ApplyLeaveScreen = ({ navigation }) => {
                 style={[styles.headerGradient, { paddingTop: insets.top + 16 }]}
             >
                 <View style={styles.headerRow}>
-                    <TouchableOpacity
+                    {/* <TouchableOpacity
                         onPress={() => navigation.goBack()}
                         style={styles.backBtn}
                         activeOpacity={0.7}
                     >
                         <Ionicons name="arrow-back" size={24} color="#FFF" />
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
                     <View style={styles.headerTextContainer}>
                         <Text style={styles.headerTitle}>Apply Leave</Text>
                         <Text style={styles.headerSub}>Request time off</Text>
@@ -188,17 +188,6 @@ const ApplyLeaveScreen = ({ navigation }) => {
                         <Ionicons name="wallet-outline" size={22} color="#FFF" />
                     </TouchableOpacity>
                 </View>
-
-                {/* Employee Strip */}
-                {/* <View style={styles.employeeStrip}>
-                    <View style={styles.avatarMini}>
-                        <Text style={styles.avatarText}>{user?.name?.charAt(0) || 'U'}</Text>
-                    </View>
-                    <View>
-                        <Text style={styles.empName}>{user?.name || 'Employee'}</Text>
-                        <Text style={styles.empId}>{user?.employeeCode || ''}</Text>
-                    </View>
-                </View> */}
             </LinearGradient>
 
             <KeyboardAvoidingView

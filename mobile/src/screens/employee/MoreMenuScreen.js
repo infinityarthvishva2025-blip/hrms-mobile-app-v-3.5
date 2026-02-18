@@ -32,7 +32,8 @@ const MoreMenuScreen = ({ navigation }) => {
                 // { icon: 'time-outline', label: 'Regularization', screen: 'Regularization' },
                 { icon: 'time-outline', label: 'Daily Reports', screen: 'DailyReportsScreen' },
                 { icon: 'calendar-outline', label: 'Holidays', screen: 'Holidays' },
-                { icon: 'wallet-outline', label: 'Leave Balance', screen: 'LeaveBalance' },
+                // { icon: 'wallet-outline', label: 'Leave Balance', screen: 'LeaveBalance' },
+                  { icon: 'wallet-outline', label: 'My Leaves', screen: 'LeaveBalance' },
                 { icon: 'stats-chart-outline', label: 'Attendance Summary', screen: 'AttendanceSummaryy' },
             ]
         },

@@ -9,38 +9,51 @@ import {
   View,
   Platform,
   TouchableOpacity,
-  Dimensions
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BarChart } from 'react-native-gifted-charts';
 import theme from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 
 const { width } = Dimensions.get('window');
+const CHART_WIDTH = width - 40; // 20px padding on each side
 
 const DashboardScreen = () => {
   const navigation = useNavigation();
   const { user, token, logout } = useAuth();
   const { attendanceStatus, checkInTime, remainingSeconds } = useAttendance();
 
+  // State for dashboard data and celebrations
   const [dashboard, setDashboard] = useState(null);
   const [celebrations, setCelebrations] = useState({ todaysBirthdays: [], tomorrowsBirthdays: [] });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const currentMonth = new Date().getMonth() + 1;
-  const currentYear = new Date().getFullYear();
+  // State for attendance breakdown (for the graph)
+  const [attendanceBreakdown, setAttendanceBreakdown] = useState({
+    present: 0,
+    leave: 0,
+    holiday: 0,
+    absent: 0,
+  });
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+
+  // Month/Year filter state – defaults to current month/year
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   const employeeId = useMemo(() => user?.employeeId || null, [user]);
 
+  // ---------- Helper: Fetch Dashboard (existing) ----------
   const fetchDashboard = useCallback(async () => {
     if (!employeeId) {
       setErrorMsg('Employee ID not available.');
       setLoading(false);
       return;
     }
-
     if (!token) {
       setErrorMsg('Session expired. Please login again.');
       return;
@@ -51,9 +64,8 @@ const DashboardScreen = () => {
 
     try {
       const dashboardPromise = fetch(
-        `http://192.168.1.75:5000/api/employees/dashboard/${employeeId}?month=${currentMonth}&year=${currentYear}`,
+        `http://192.168.1.75:5000/api/employees/dashboard/${employeeId}?month=${selectedMonth}&year=${selectedYear}`,
         {
-          method: 'GET',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
@@ -61,11 +73,9 @@ const DashboardScreen = () => {
         }
       );
 
-
       const celebrationsPromise = fetch(
         `http://192.168.1.75:5000/api/employees/celebrations`,
         {
-          method: 'GET',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
@@ -75,7 +85,7 @@ const DashboardScreen = () => {
 
       const [dashboardRes, celebrationsRes] = await Promise.all([
         dashboardPromise,
-        celebrationsPromise
+        celebrationsPromise,
       ]);
 
       if (dashboardRes.status === 401 || celebrationsRes.status === 401) {
@@ -88,17 +98,22 @@ const DashboardScreen = () => {
       }
 
       const dashboardData = await dashboardRes.json();
-    //  console.log(dashboardData)
       setDashboard(dashboardData);
+
+      // Try to extract attendance breakdown from dashboard data
+      // Adjust property names to match your actual API response
+      const breakdown = {
+        present: dashboardData.presentDays ?? 0,
+        leave: dashboardData.leaveDays ?? 0,
+        holiday: dashboardData.holidayDays ?? 0,
+        absent: dashboardData.absentDays ?? 0,
+      };
+      setAttendanceBreakdown(breakdown);
 
       if (celebrationsRes.ok) {
         const celebrationsData = await celebrationsRes.json();
-       //console.log(celebrations);
         setCelebrations(celebrationsData);
-      } else {
-        console.log('Celebrations API failed', celebrationsRes.status);
       }
-
     } catch (error) {
       console.log('Dashboard API Error:', error);
       setErrorMsg(error.message);
@@ -106,20 +121,83 @@ const DashboardScreen = () => {
     } finally {
       setLoading(false);
     }
-  }, [employeeId, currentMonth, currentYear, token, logout]);
+  }, [employeeId, selectedMonth, selectedYear, token, logout]);
 
+  // ---------- Optional: Separate fetch for attendance breakdown ----------
+  // Use this only if your dashboard API does NOT include the four fields.
+  // Uncomment and adjust the endpoint as needed.
+  /*
+  const fetchAttendanceBreakdown = useCallback(async () => {
+    if (!employeeId || !token) return;
+    setBreakdownLoading(true);
+    try {
+      const response = await fetch(
+        `http://192.168.1.75:5000/api/attendance/summary/${employeeId}?month=${selectedMonth}&year=${selectedYear}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        setAttendanceBreakdown({
+          present: data.present || 0,
+          leave: data.leave || 0,
+          holiday: data.holiday || 0,
+          absent: data.absent || 0,
+        });
+      }
+    } catch (error) {
+      console.log('Breakdown fetch error:', error);
+    } finally {
+      setBreakdownLoading(false);
+    }
+  }, [employeeId, selectedMonth, selectedYear, token]);
+  */
+
+  // Fetch data when month/year or employee changes
   useEffect(() => {
     fetchDashboard();
-  }, [fetchDashboard]);
+    // If you need the separate breakdown call, uncomment the next line
+    // fetchAttendanceBreakdown();
+  }, [fetchDashboard /*, fetchAttendanceBreakdown */]);
 
-  const formatCountdown = (seconds) => {
-    const s = Math.max(0, seconds);
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return `${h}h ${m}m`;
+  // ---------- Memoized chart data ----------
+  const chartData = useMemo(() => {
+    const { present, leave, holiday, absent } = attendanceBreakdown;
+    return [
+      { value: present, label: 'Present', frontColor: '#22C55E' },   // Green
+      { value: leave, label: 'Leave', frontColor: '#F97316' },       // Orange
+      { value: holiday, label: 'Holiday', frontColor: '#3B82F6' },   // Blue
+      { value: absent, label: 'Absent', frontColor: '#EF4444' },     // Red
+    ];
+  }, [attendanceBreakdown]);
+
+  // ---------- Month/Year navigation ----------
+  const goToPreviousMonth = () => {
+    if (selectedMonth === 1) {
+      setSelectedMonth(12);
+      setSelectedYear(prev => prev - 1);
+    } else {
+      setSelectedMonth(prev => prev - 1);
+    }
   };
 
-  if (loading) {
+  const goToNextMonth = () => {
+    if (selectedMonth === 12) {
+      setSelectedMonth(1);
+      setSelectedYear(prev => prev + 1);
+    } else {
+      setSelectedMonth(prev => prev + 1);
+    }
+  };
+
+  const monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  // ---------- Loading & error states ----------
+  if (loading && !dashboard) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -143,9 +221,9 @@ const DashboardScreen = () => {
   }
 
   const leaveDays = dashboard?.leaveDays ?? 0;
-  const approvedLeaves = dashboard.employee?.totalLeaves ?? 0;
-  const department = dashboard?.employee.department || '';
-  const position = dashboard.employee?.position || '';
+  const approvedLeaves = dashboard?.employee?.totalLeaves ?? 0;
+  const department = dashboard?.employee?.department || '';
+  const position = dashboard?.employee?.position || '';
   const hasCelebrations =
     (celebrations?.todaysBirthdays && celebrations.todaysBirthdays.length > 0) ||
     (celebrations?.tomorrowsBirthdays && celebrations.tomorrowsBirthdays.length > 0);
@@ -153,8 +231,7 @@ const DashboardScreen = () => {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-
-        {/* HEADER SECTION */}
+        {/* HEADER SECTION (unchanged except for gradient colors) */}
         <View style={styles.headerContainer}>
           <LinearGradient
             colors={theme.colors.gradientHeader}
@@ -188,15 +265,30 @@ const DashboardScreen = () => {
             </View>
           </LinearGradient>
 
-          {/* OVERLAPPING STATUS CARD */}
+          {/* Overlapping Status Card */}
           <View style={styles.statusCardWrapper}>
             <View style={[styles.statusCard, theme.shadow.medium]}>
               <View style={styles.statusRow}>
                 <View style={styles.statusInfo}>
                   <Text style={styles.statusLabel}>Current Status</Text>
-                  <View style={[styles.statusBadge, attendanceStatus === 'CHECKED_IN' ? styles.statusActive : styles.statusInactive]}>
-                    <View style={[styles.statusDot, { backgroundColor: attendanceStatus === 'CHECKED_IN' ? theme.colors.success : theme.colors.textSecondary }]} />
-                    <Text style={[styles.statusText, attendanceStatus === 'CHECKED_IN' ? styles.statusTextActive : styles.statusTextInactive]}>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      attendanceStatus === 'CHECKED_IN' ? styles.statusActive : styles.statusInactive,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.statusDot,
+                        { backgroundColor: attendanceStatus === 'CHECKED_IN' ? theme.colors.success : theme.colors.textSecondary },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.statusText,
+                        attendanceStatus === 'CHECKED_IN' ? styles.statusTextActive : styles.statusTextInactive,
+                      ]}
+                    >
                       {attendanceStatus === 'CHECKED_IN' ? 'On Duty' : 'Off Duty'}
                     </Text>
                   </View>
@@ -214,13 +306,67 @@ const DashboardScreen = () => {
         </View>
 
         <View style={styles.mainContent}>
-          {/* CELEBRATIONS CARD */}
+          {/* MONTH/YEAR PICKER - New */}
+          <View style={[styles.card, styles.monthPickerCard]}>
+            <TouchableOpacity onPress={goToPreviousMonth} style={styles.monthNavButton}>
+              <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
+            </TouchableOpacity>
+            <Text style={styles.monthYearText}>
+              {monthNames[selectedMonth - 1]} {selectedYear}
+            </Text>
+            <TouchableOpacity onPress={goToNextMonth} style={styles.monthNavButton}>
+              <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          {/* ATTENDANCE BAR GRAPH - New */}
+          <View style={[styles.card, styles.chartCard]}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="bar-chart-outline" size={20} color={theme.colors.primary} />
+              <Text style={styles.cardTitle}>Attendance Summary</Text>
+            </View>
+
+            {breakdownLoading ? (
+              <View style={styles.chartLoader}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <Text style={styles.chartLoaderText}>Loading chart...</Text>
+              </View>
+            ) : chartData.every(item => item.value === 0) ? (
+              <View style={styles.emptyChartContainer}>
+                <Ionicons name="alert-circle-outline" size={32} color={theme.colors.textTertiary} />
+                <Text style={styles.emptyChartText}>No attendance data for this month</Text>
+              </View>
+            ) : (
+              <BarChart
+                data={chartData}
+                width={CHART_WIDTH}
+                height={200}
+                barWidth={40}
+                barBorderRadius={6}
+                spacing={16}
+                hideRules
+                xAxisThickness={1}
+                yAxisThickness={1}
+                xAxisColor={theme.colors.border}
+                yAxisColor={theme.colors.border}
+                noOfSections={4}
+                maxValue={Math.max(...chartData.map(d => d.value), 5)} // ensure at least 5 for scale
+                isAnimated
+                animationDuration={300}
+                renderTooltip={false}
+                showValuesAsTopLabel
+                topLabelTextStyle={styles.topLabel}
+              />
+            )}
+          </View>
+
+          {/* CELEBRATIONS CARD (unchanged) */}
           <View style={[styles.card, styles.celebrationCardContainer]}>
             <View style={styles.cardHeader}>
               <Ionicons name="gift-outline" size={20} color={theme.colors.primary} />
               <Text style={styles.cardTitle}>Celebrations</Text>
             </View>
-
+            {/* ... rest of celebrations card (unchanged) ... */}
             {!hasCelebrations ? (
               <View style={styles.emptyStateContainer}>
                 <Text style={styles.emptyStateText}>No celebrations today or tomorrow.</Text>
@@ -245,7 +391,12 @@ const DashboardScreen = () => {
                 )}
 
                 {celebrations?.tomorrowsBirthdays?.length > 0 && (
-                  <View style={[styles.celebrationSection, celebrations?.todaysBirthdays?.length > 0 && styles.celebrationSectionBorder]}>
+                  <View
+                    style={[
+                      styles.celebrationSection,
+                      celebrations?.todaysBirthdays?.length > 0 && styles.celebrationSectionBorder,
+                    ]}
+                  >
                     <Text style={styles.celebrationLabel}>Tomorrow's Birthdays 🎈</Text>
                     {celebrations.tomorrowsBirthdays.map((emp, index) => (
                       <View key={`tomorrow-${index}`} style={styles.celebrationItem}>
@@ -264,7 +415,7 @@ const DashboardScreen = () => {
             )}
           </View>
 
-          {/* QUICK ACTIONS */}
+          {/* QUICK ACTIONS (unchanged) */}
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.actionGrid}>
             <ActionButton
@@ -293,7 +444,7 @@ const DashboardScreen = () => {
             />
           </View>
 
-          {/* STATISTICS / OVERVIEW */}
+          {/* STATISTICS (unchanged) */}
           <Text style={styles.sectionTitle}>Overview</Text>
           <View style={styles.statsRow}>
             <View style={[styles.statsCard, theme.shadow.light]}>
@@ -312,7 +463,7 @@ const DashboardScreen = () => {
             </View>
           </View>
 
-          {/* PROFILE SUMMARY */}
+          {/* PROFILE SUMMARY (unchanged) */}
           <View style={[styles.profileCard, theme.shadow.light]}>
             <View style={styles.profileRow}>
               <View style={styles.profileIconContainer}>
@@ -325,25 +476,23 @@ const DashboardScreen = () => {
               <Ionicons name="chevron-forward" size={20} color={theme.colors.textTertiary} />
             </View>
           </View>
-
         </View>
-
       </ScrollView>
     </View>
   );
 };
 
-/* ======================================================
-    REUSABLE COMPONENTS
-====================================================== */
+// Helper to format countdown (unchanged)
+const formatCountdown = (seconds) => {
+  const s = Math.max(0, seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h}h ${m}m`;
+};
+
+// ActionButton component (unchanged)
 const ActionButton = ({ title, icon, color, onPress }) => (
-  <Pressable
-    onPress={onPress}
-    style={({ pressed }) => [
-      styles.actionBtn,
-      pressed && styles.actionBtnPressed,
-    ]}
-  >
+  <Pressable onPress={onPress} style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}>
     <View style={[styles.iconCircle, { backgroundColor: `${color}15` }]}>
       <Ionicons name={icon} size={24} color={color} />
     </View>
@@ -351,9 +500,7 @@ const ActionButton = ({ title, icon, color, onPress }) => (
   </Pressable>
 );
 
-/* ======================================================
-    STYLES
-====================================================== */
+// ==================== STYLES (updated with new entries) ====================
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -372,10 +519,9 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.textSecondary,
   },
-
-  // Header Styles
+  // Header (unchanged except maybe gradient colors)
   headerContainer: {
-    marginBottom: 50, // Space for the overlapping card
+    marginBottom: 50,
   },
   headerGradient: {
     paddingTop: Platform.OS === 'ios' ? 60 : 50,
@@ -435,8 +581,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
   },
-
-  // Overlapping Status Card
   statusCardWrapper: {
     position: 'absolute',
     bottom: -35,
@@ -455,6 +599,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  statusInfo: {
+    // empty
   },
   statusLabel: {
     fontSize: 12,
@@ -512,12 +659,77 @@ const styles = StyleSheet.create({
     color: theme.colors.primaryDark,
     fontVariant: ['tabular-nums'],
   },
-
-  // Main Content
+  // Main content
   mainContent: {
     paddingHorizontal: 20,
     marginTop: 10,
   },
+  card: {
+    backgroundColor: theme.colors.white,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadow.light,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  // Month picker
+  monthPickerCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  monthNavButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: theme.colors.primary + '10',
+  },
+  monthYearText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: theme.colors.text,
+  },
+  // Chart card
+  chartCard: {
+    paddingBottom: 20,
+  },
+  chartLoader: {
+    height: 200,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  chartLoaderText: {
+    marginTop: 8,
+    color: theme.colors.textSecondary,
+  },
+  emptyChartContainer: {
+    height: 200,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyChartText: {
+    marginTop: 8,
+    color: theme.colors.textTertiary,
+    fontSize: 14,
+  },
+  topLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
+  // Quick Actions (unchanged)
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -531,7 +743,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   actionBtn: {
-    width: (width - 56) / 2, // 20 padding * 2 + 16 gap
+    width: (width - 56) / 2,
     paddingVertical: 18,
     paddingHorizontal: 16,
     borderRadius: 20,
@@ -561,8 +773,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     flex: 1,
   },
-
-  // Stats
+  // Stats (unchanged)
   statsRow: {
     flexDirection: 'row',
     gap: 16,
@@ -594,8 +805,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontWeight: '500',
   },
-
-  // Profile Card
+  // Profile Card (unchanged)
   profileCard: {
     backgroundColor: 'white',
     borderRadius: 20,
@@ -629,8 +839,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.textSecondary,
   },
-
-  // Celebrations Card
+  // Celebrations (unchanged)
   celebrationCardContainer: {
     backgroundColor: 'white',
     borderRadius: 16,
@@ -639,17 +848,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     ...theme.shadow.light,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.text,
   },
   emptyStateText: {
     color: theme.colors.textTertiary,
@@ -704,14 +902,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.textTertiary,
   },
-
-  // Utilities
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-  },
+  // Error card (unchanged)
   errorCard: {
     borderColor: theme.colors.error,
     borderWidth: 1,
@@ -720,7 +911,7 @@ const styles = StyleSheet.create({
   errorTitle: { ...theme.typography.h3, color: theme.colors.error, marginBottom: 8 },
   errorText: { ...theme.typography.body, textAlign: 'center' },
   retryBtn: { marginTop: 16, backgroundColor: theme.colors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
-  retryText: { color: 'white', fontWeight: 'bold' }
+  retryText: { color: 'white', fontWeight: 'bold' },
 });
 
 export default DashboardScreen;
