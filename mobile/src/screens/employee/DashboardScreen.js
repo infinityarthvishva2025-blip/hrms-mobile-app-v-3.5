@@ -19,20 +19,26 @@ import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 
 const { width } = Dimensions.get('window');
-const CHART_WIDTH = width - 40; // 20px padding on each side
+const CHART_WIDTH = width - 72;
+
+// ---------- Dynamic greeting based on hour ----------
+const getGreeting = () => {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good Morning';
+  if (h < 17) return 'Good Afternoon';
+  return 'Good Evening';
+};
 
 const DashboardScreen = () => {
   const navigation = useNavigation();
   const { user, token, logout } = useAuth();
   const { attendanceStatus, checkInTime, remainingSeconds } = useAttendance();
 
-  // State for dashboard data and celebrations
   const [dashboard, setDashboard] = useState(null);
   const [celebrations, setCelebrations] = useState({ todaysBirthdays: [], tomorrowsBirthdays: [] });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // State for attendance breakdown (for the graph)
   const [attendanceBreakdown, setAttendanceBreakdown] = useState({
     present: 0,
     leave: 0,
@@ -41,13 +47,12 @@ const DashboardScreen = () => {
   });
   const [breakdownLoading, setBreakdownLoading] = useState(false);
 
-  // Month/Year filter state – defaults to current month/year
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   const employeeId = useMemo(() => user?.employeeId || null, [user]);
 
-  // ---------- Helper: Fetch Dashboard (existing) ----------
+  // ---------- Fetch Dashboard ----------
   const fetchDashboard = useCallback(async () => {
     if (!employeeId) {
       setErrorMsg('Employee ID not available.');
@@ -100,8 +105,6 @@ const DashboardScreen = () => {
       const dashboardData = await dashboardRes.json();
       setDashboard(dashboardData);
 
-      // Try to extract attendance breakdown from dashboard data
-      // Adjust property names to match your actual API response
       const breakdown = {
         present: dashboardData.presentDays ?? 0,
         leave: dashboardData.leaveDays ?? 0,
@@ -123,56 +126,22 @@ const DashboardScreen = () => {
     }
   }, [employeeId, selectedMonth, selectedYear, token, logout]);
 
-  // ---------- Optional: Separate fetch for attendance breakdown ----------
-  // Use this only if your dashboard API does NOT include the four fields.
-  // Uncomment and adjust the endpoint as needed.
-  /*
-  const fetchAttendanceBreakdown = useCallback(async () => {
-    if (!employeeId || !token) return;
-    setBreakdownLoading(true);
-    try {
-      const response = await fetch(
-        `http://192.168.1.75:5000/api/attendance/summary/${employeeId}?month=${selectedMonth}&year=${selectedYear}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        setAttendanceBreakdown({
-          present: data.present || 0,
-          leave: data.leave || 0,
-          holiday: data.holiday || 0,
-          absent: data.absent || 0,
-        });
-      }
-    } catch (error) {
-      console.log('Breakdown fetch error:', error);
-    } finally {
-      setBreakdownLoading(false);
-    }
-  }, [employeeId, selectedMonth, selectedYear, token]);
-  */
-
-  // Fetch data when month/year or employee changes
   useEffect(() => {
     fetchDashboard();
-    // If you need the separate breakdown call, uncomment the next line
-    // fetchAttendanceBreakdown();
-  }, [fetchDashboard /*, fetchAttendanceBreakdown */]);
+  }, [fetchDashboard]);
 
-  // ---------- Memoized chart data ----------
+  // ---------- Chart data ----------
   const chartData = useMemo(() => {
     const { present, leave, holiday, absent } = attendanceBreakdown;
     return [
-      { value: present, label: 'Present', frontColor: '#22C55E' },   // Green
-      { value: leave, label: 'Leave', frontColor: '#F97316' },       // Orange
-      { value: holiday, label: 'Holiday', frontColor: '#3B82F6' },   // Blue
-      { value: absent, label: 'Absent', frontColor: '#EF4444' },     // Red
+      { value: present, label: 'Present', frontColor: '#22C55E', gradientColor: '#86EFAC' },
+      { value: leave, label: 'Leave', frontColor: '#F97316', gradientColor: '#FDBA74' },
+      { value: holiday, label: 'Holiday', frontColor: '#3B82F6', gradientColor: '#93C5FD' },
+      { value: absent, label: 'Absent', frontColor: '#EF4444', gradientColor: '#FCA5A5' },
     ];
   }, [attendanceBreakdown]);
 
-  // ---------- Month/Year navigation ----------
+  // ---------- Month navigation ----------
   const goToPreviousMonth = () => {
     if (selectedMonth === 1) {
       setSelectedMonth(12);
@@ -192,16 +161,16 @@ const DashboardScreen = () => {
   };
 
   const monthNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
   ];
 
-  // ---------- Loading & error states ----------
+  // ---------- Loading & Error ----------
   if (loading && !dashboard) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Loading dashboard...</Text>
+        <Text style={styles.loadingText}>Loading dashboard…</Text>
       </View>
     );
   }
@@ -209,12 +178,16 @@ const DashboardScreen = () => {
   if (errorMsg) {
     return (
       <View style={[styles.center, { padding: 20 }]}>
-        <View style={[styles.card, styles.errorCard, { width: '100%' }]}>
-          <Text style={styles.errorTitle}>Error</Text>
+        <View style={[styles.card, styles.errorCard]}>
+          <View style={styles.errorIconCircle}>
+            <Ionicons name="alert-circle" size={32} color={theme.colors.error} />
+          </View>
+          <Text style={styles.errorTitle}>Something went wrong</Text>
           <Text style={styles.errorText}>{errorMsg}</Text>
-          <Pressable style={styles.retryBtn} onPress={fetchDashboard}>
-            <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
+          <TouchableOpacity style={styles.retryBtn} onPress={fetchDashboard} activeOpacity={0.8}>
+            <Ionicons name="refresh" size={18} color="white" />
+            <Text style={styles.retryText}>Try Again</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -231,7 +204,8 @@ const DashboardScreen = () => {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* HEADER SECTION (unchanged except for gradient colors) */}
+
+        {/* ───────── HEADER ───────── */}
         <View style={styles.headerContainer}>
           <LinearGradient
             colors={theme.colors.gradientHeader}
@@ -239,9 +213,10 @@ const DashboardScreen = () => {
             end={{ x: 1, y: 1 }}
             style={styles.headerGradient}
           >
+            {/* Top Bar */}
             <View style={styles.topBar}>
               <TouchableOpacity
-                style={styles.iconButtonBlur}
+                style={styles.avatarButton}
                 onPress={() => navigation.navigate('More', { screen: 'ProfileScreen', initial: false })}
                 activeOpacity={0.8}
               >
@@ -249,7 +224,7 @@ const DashboardScreen = () => {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.iconButtonBlur}
+                style={styles.bellButton}
                 onPress={() => navigation.navigate('More', { screen: 'AnnouncementsScreen', initial: false })}
                 activeOpacity={0.8}
               >
@@ -258,130 +233,224 @@ const DashboardScreen = () => {
               </TouchableOpacity>
             </View>
 
+            {/* Welcome */}
             <View style={styles.welcomeContainer}>
-              <Text style={styles.greetingText}>Good Morning,</Text>
+              <Text style={styles.greetingText}>{getGreeting()} 👋</Text>
               <Text style={styles.welcomeName}>{user?.employeeName || 'Employee'}</Text>
-              <Text style={styles.welcomeRole}>{user?.employeeCode || 'EMP000'}</Text>
+              <View style={styles.empCodeBadge}>
+                <Ionicons name="id-card-outline" size={14} color="rgba(255,255,255,0.9)" />
+                <Text style={styles.empCodeText}>{user?.employeeCode || 'EMP000'}</Text>
+              </View>
             </View>
           </LinearGradient>
 
           {/* Overlapping Status Card */}
           <View style={styles.statusCardWrapper}>
             <View style={[styles.statusCard, theme.shadow.medium]}>
-              <View style={styles.statusRow}>
-                <View style={styles.statusInfo}>
-                  <Text style={styles.statusLabel}>Current Status</Text>
+              <View style={styles.statusLeft}>
+                <Text style={styles.statusLabel}>CURRENT STATUS</Text>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    attendanceStatus === 'CHECKED_IN' ? styles.statusActive : styles.statusInactive,
+                  ]}
+                >
                   <View
                     style={[
-                      styles.statusBadge,
-                      attendanceStatus === 'CHECKED_IN' ? styles.statusActive : styles.statusInactive,
+                      styles.statusDot,
+                      { backgroundColor: attendanceStatus === 'CHECKED_IN' ? theme.colors.success : theme.colors.textTertiary },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.statusText,
+                      attendanceStatus === 'CHECKED_IN' ? styles.statusTextActive : styles.statusTextInactive,
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.statusDot,
-                        { backgroundColor: attendanceStatus === 'CHECKED_IN' ? theme.colors.success : theme.colors.textSecondary },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.statusText,
-                        attendanceStatus === 'CHECKED_IN' ? styles.statusTextActive : styles.statusTextInactive,
-                      ]}
-                    >
-                      {attendanceStatus === 'CHECKED_IN' ? 'On Duty' : 'Off Duty'}
-                    </Text>
-                  </View>
+                    {attendanceStatus === 'CHECKED_IN' ? 'On Duty' : 'Off Duty'}
+                  </Text>
                 </View>
-
-                {attendanceStatus === 'CHECKED_IN' && (
-                  <View style={styles.timerContainer}>
-                    <Text style={styles.timerLabel}>Shift Ends In</Text>
-                    <Text style={styles.timerValue}>{formatCountdown(remainingSeconds)}</Text>
-                  </View>
-                )}
               </View>
+
+              {attendanceStatus === 'CHECKED_IN' && (
+                <View style={styles.timerContainer}>
+                  <Text style={styles.timerLabel}>SHIFT ENDS IN</Text>
+                  <Text style={styles.timerValue}>{formatCountdown(remainingSeconds)}</Text>
+                </View>
+              )}
             </View>
           </View>
         </View>
 
+        {/* ───────── MAIN CONTENT ───────── */}
         <View style={styles.mainContent}>
-          {/* MONTH/YEAR PICKER - New */}
+
+          {/* QUICK ACTIONS */}
+          <View style={[styles.card, styles.quickActionsCard]}>
+            <Text style={styles.quickActionsTitle}>Quick Actions</Text>
+            <View style={styles.quickActionsRow}>
+              <QuickActionItem
+                icon="location"
+                label="Mark Attendance"
+                colors={['#2076C7', '#5BA3E0']}
+                onPress={() => navigation.navigate('Attendance', { screen: 'MarkAttendance', initial: false })}
+              />
+              <QuickActionItem
+                icon="stats-chart"
+                label="Summary"
+                colors={['#1CADA3', '#34D6CB']}
+                onPress={() => navigation.navigate('Attendance', { screen: 'AttendanceSummaryy', initial: false })}
+              />
+              <QuickActionItem
+                icon="document-text"
+                label="Apply Leave"
+                colors={['#0D9488', '#28C4B4']}
+                onPress={() => navigation.navigate('Leaves', { screen: 'ApplyLeave' })}
+              />
+              <QuickActionItem
+                icon="wallet"
+                label="Payslips"
+                colors={['#8B5CF6', '#A78BFA']}
+                onPress={() => navigation.navigate('More', { screen: 'Payslips', initial: false })}
+              />
+            </View>
+          </View>
+
+          {/* OVERVIEW STATS */}
+          <Text style={styles.sectionTitle}>Overview</Text>
+          <View style={styles.statsRow}>
+            <View style={[styles.statsCard, theme.shadow.light]}>
+              <LinearGradient colors={['#EFF6FF', '#DBEAFE']} style={styles.statsIconBg}>
+                <Ionicons name="briefcase-outline" size={20} color={theme.colors.primary} />
+              </LinearGradient>
+              <Text style={styles.statsValue}>{leaveDays}</Text>
+              <Text style={styles.statsLabel}>Total Leaves</Text>
+            </View>
+            <View style={[styles.statsCard, theme.shadow.light]}>
+              <LinearGradient colors={['#ECFDF5', '#D1FAE5']} style={styles.statsIconBg}>
+                <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.success} />
+              </LinearGradient>
+              <Text style={styles.statsValue}>{approvedLeaves}</Text>
+              <Text style={styles.statsLabel}>Approved</Text>
+            </View>
+          </View>
+
+          {/* MONTH / YEAR PICKER */}
           <View style={[styles.card, styles.monthPickerCard]}>
-            <TouchableOpacity onPress={goToPreviousMonth} style={styles.monthNavButton}>
-              <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
+            <TouchableOpacity onPress={goToPreviousMonth} style={styles.monthNavButton} activeOpacity={0.7}>
+              <Ionicons name="chevron-back" size={20} color={theme.colors.primary} />
             </TouchableOpacity>
-            <Text style={styles.monthYearText}>
-              {monthNames[selectedMonth - 1]} {selectedYear}
-            </Text>
-            <TouchableOpacity onPress={goToNextMonth} style={styles.monthNavButton}>
-              <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
+            <View style={styles.monthCenterBlock}>
+              <Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.monthYearText}>
+                {monthNames[selectedMonth - 1]} {selectedYear}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={goToNextMonth} style={styles.monthNavButton} activeOpacity={0.7}>
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
 
-          {/* ATTENDANCE BAR GRAPH - New */}
+          {/* ATTENDANCE CHART */}
           <View style={[styles.card, styles.chartCard]}>
             <View style={styles.cardHeader}>
-              <Ionicons name="bar-chart-outline" size={20} color={theme.colors.primary} />
+              <View style={styles.cardHeaderIcon}>
+                <Ionicons name="bar-chart-outline" size={18} color={theme.colors.primary} />
+              </View>
               <Text style={styles.cardTitle}>Attendance Summary</Text>
             </View>
 
             {breakdownLoading ? (
               <View style={styles.chartLoader}>
                 <ActivityIndicator size="small" color={theme.colors.primary} />
-                <Text style={styles.chartLoaderText}>Loading chart...</Text>
+                <Text style={styles.chartLoaderText}>Loading chart…</Text>
               </View>
             ) : chartData.every(item => item.value === 0) ? (
               <View style={styles.emptyChartContainer}>
-                <Ionicons name="alert-circle-outline" size={32} color={theme.colors.textTertiary} />
+                <View style={styles.emptyChartIcon}>
+                  <Ionicons name="pie-chart-outline" size={36} color={theme.colors.textTertiary} />
+                </View>
+                <Text style={styles.emptyChartTitle}>No Data Available</Text>
                 <Text style={styles.emptyChartText}>No attendance data for this month</Text>
               </View>
             ) : (
-              <BarChart
-                data={chartData}
-                width={CHART_WIDTH}
-                height={200}
-                barWidth={40}
-                barBorderRadius={6}
-                spacing={16}
-                hideRules
-                xAxisThickness={1}
-                yAxisThickness={1}
-                xAxisColor={theme.colors.border}
-                yAxisColor={theme.colors.border}
-                noOfSections={4}
-                maxValue={Math.max(...chartData.map(d => d.value), 5)} // ensure at least 5 for scale
-                isAnimated
-                animationDuration={300}
-                renderTooltip={false}
-                showValuesAsTopLabel
-                topLabelTextStyle={styles.topLabel}
-              />
+              <View style={styles.chartWrapper}>
+                <BarChart
+                  data={chartData}
+                  width={CHART_WIDTH}
+                  height={180}
+                  barWidth={36}
+                  barBorderRadius={8}
+                  spacing={20}
+                  hideRules
+                  xAxisThickness={0}
+                  yAxisThickness={0}
+                  noOfSections={4}
+                  maxValue={Math.max(...chartData.map(d => d.value), 5)}
+                  isAnimated={false}
+                  showValuesAsTopLabel
+                  topLabelTextStyle={styles.topLabel}
+                  xAxisLabelTextStyle={styles.xAxisLabel}
+                  yAxisTextStyle={styles.yAxisText}
+                />
+                {/* Legend */}
+                <View style={styles.legendRow}>
+                  {chartData.map((item, i) => (
+                    <View key={i} style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: item.frontColor }]} />
+                      <Text style={styles.legendText}>{item.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
             )}
           </View>
 
-          {/* CELEBRATIONS CARD (unchanged) */}
-          <View style={[styles.card, styles.celebrationCardContainer]}>
+          {/* PROFILE CARD */}
+          <TouchableOpacity
+            style={[styles.profileCard, theme.shadow.light]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('More', { screen: 'ProfileScreen', initial: false })}
+          >
+            <View style={styles.profileRow}>
+              <LinearGradient colors={theme.colors.gradientPrimary} style={styles.profileIconContainer}>
+                <Ionicons name="person" size={18} color="white" />
+              </LinearGradient>
+              <View style={styles.profileDetails}>
+                <Text style={styles.profileName}>{department || 'Department'}</Text>
+                <Text style={styles.profileRole}>{position || 'Position'}</Text>
+              </View>
+              <View style={styles.profileChevron}>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textTertiary} />
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* CELEBRATIONS */}
+          <View style={[styles.card, styles.celebrationCard]}>
             <View style={styles.cardHeader}>
-              <Ionicons name="gift-outline" size={20} color={theme.colors.primary} />
+              <View style={[styles.cardHeaderIcon, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="gift-outline" size={18} color="#D97706" />
+              </View>
               <Text style={styles.cardTitle}>Celebrations</Text>
             </View>
-            {/* ... rest of celebrations card (unchanged) ... */}
+
             {!hasCelebrations ? (
               <View style={styles.emptyStateContainer}>
-                <Text style={styles.emptyStateText}>No celebrations today or tomorrow.</Text>
+                <Ionicons name="happy-outline" size={28} color={theme.colors.textTertiary} />
+                <Text style={styles.emptyStateText}>No celebrations today or tomorrow</Text>
               </View>
             ) : (
               <View>
                 {celebrations?.todaysBirthdays?.length > 0 && (
                   <View style={styles.celebrationSection}>
-                    <Text style={styles.celebrationLabel}>Today's Birthdays 🎂</Text>
+                    <Text style={styles.celebrationLabel}>🎂  Today's Birthdays</Text>
                     {celebrations.todaysBirthdays.map((emp, index) => (
                       <View key={`today-${index}`} style={styles.celebrationItem}>
-                        <View style={styles.celebrationAvatar}>
+                        <LinearGradient colors={['#FEF3C7', '#FDE68A']} style={styles.celebrationAvatar}>
                           <Text style={styles.celebrationAvatarText}>{emp.employeeName?.charAt(0) || 'U'}</Text>
-                        </View>
-                        <View>
+                        </LinearGradient>
+                        <View style={styles.celebrationInfo}>
                           <Text style={styles.celebrationName}>{emp.employeeName}</Text>
                           <Text style={styles.celebrationRole}>{emp.position || 'Employee'}</Text>
                         </View>
@@ -397,13 +466,13 @@ const DashboardScreen = () => {
                       celebrations?.todaysBirthdays?.length > 0 && styles.celebrationSectionBorder,
                     ]}
                   >
-                    <Text style={styles.celebrationLabel}>Tomorrow's Birthdays 🎈</Text>
+                    <Text style={styles.celebrationLabel}>🎈  Tomorrow's Birthdays</Text>
                     {celebrations.tomorrowsBirthdays.map((emp, index) => (
                       <View key={`tomorrow-${index}`} style={styles.celebrationItem}>
-                        <View style={[styles.celebrationAvatar, styles.celebrationAvatarFuture]}>
-                          <Text style={styles.celebrationAvatarText}>{emp.employeeName?.charAt(0) || 'U'}</Text>
-                        </View>
-                        <View>
+                        <LinearGradient colors={['#E0F2FE', '#BAE6FD']} style={styles.celebrationAvatar}>
+                          <Text style={[styles.celebrationAvatarText, { color: '#0284C7' }]}>{emp.employeeName?.charAt(0) || 'U'}</Text>
+                        </LinearGradient>
+                        <View style={styles.celebrationInfo}>
                           <Text style={styles.celebrationName}>{emp.employeeName}</Text>
                           <Text style={styles.celebrationRole}>{emp.position || 'Employee'}</Text>
                         </View>
@@ -415,74 +484,13 @@ const DashboardScreen = () => {
             )}
           </View>
 
-          {/* QUICK ACTIONS (unchanged) */}
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionGrid}>
-            <ActionButton
-              title="Mark Attendance"
-              icon="location"
-              color={theme.colors.primary}
-              onPress={() => navigation.navigate('Attendance', { screen: 'MarkAttendance', initial: false })}
-            />
-            <ActionButton
-              title="Summary"
-              icon="time"
-              color={theme.colors.primaryDark}
-              onPress={() => navigation.navigate('Attendance', { screen: 'AttendanceSummaryy', initial: false })}
-            />
-            <ActionButton
-              title="Apply Leave"
-              icon="calendar"
-              color={theme.colors.secondary}
-              onPress={() => navigation.navigate('Leaves', { screen: 'ApplyLeave' })}
-            />
-            <ActionButton
-              title="Payslips"
-              icon="receipt"
-              color={theme.colors.accent}
-              onPress={() => navigation.navigate('More', { screen: 'Payslips', initial: false })}
-            />
-          </View>
-
-          {/* STATISTICS (unchanged) */}
-          <Text style={styles.sectionTitle}>Overview</Text>
-          <View style={styles.statsRow}>
-            <View style={[styles.statsCard, theme.shadow.light]}>
-              <View style={[styles.statsIcon, { backgroundColor: '#EFF6FF' }]}>
-                <Ionicons name="briefcase-outline" size={22} color={theme.colors.primary} />
-              </View>
-              <Text style={styles.statsValue}>{leaveDays}</Text>
-              <Text style={styles.statsLabel}>Total Leaves</Text>
-            </View>
-            <View style={[styles.statsCard, theme.shadow.light]}>
-              <View style={[styles.statsIcon, { backgroundColor: '#ECFDF5' }]}>
-                <Ionicons name="checkmark-circle-outline" size={22} color={theme.colors.success} />
-              </View>
-              <Text style={styles.statsValue}>{approvedLeaves}</Text>
-              <Text style={styles.statsLabel}>Approved</Text>
-            </View>
-          </View>
-
-          {/* PROFILE SUMMARY (unchanged) */}
-          <View style={[styles.profileCard, theme.shadow.light]}>
-            <View style={styles.profileRow}>
-              <View style={styles.profileIconContainer}>
-                <Ionicons name="person" size={20} color="white" />
-              </View>
-              <View style={styles.profileDetails}>
-                <Text style={styles.profileName}>{department}</Text>
-                <Text style={styles.profileRole}>{position}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.colors.textTertiary} />
-            </View>
-          </View>
         </View>
       </ScrollView>
     </View>
   );
 };
 
-// Helper to format countdown (unchanged)
+// ---------- Helpers ----------
 const formatCountdown = (seconds) => {
   const s = Math.max(0, seconds);
   const h = Math.floor(s / 3600);
@@ -490,139 +498,164 @@ const formatCountdown = (seconds) => {
   return `${h}h ${m}m`;
 };
 
-// ActionButton component (unchanged)
-const ActionButton = ({ title, icon, color, onPress }) => (
-  <Pressable onPress={onPress} style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}>
-    <View style={[styles.iconCircle, { backgroundColor: `${color}15` }]}>
-      <Ionicons name={icon} size={24} color={color} />
-    </View>
-    <Text style={styles.actionBtnText}>{title}</Text>
+// QuickActionItem — circular gradient icon with label
+const QuickActionItem = ({ icon, label, colors, onPress }) => (
+  <Pressable
+    onPress={onPress}
+    style={({ pressed }) => [styles.quickActionItem, pressed && styles.quickActionPressed]}
+  >
+    <LinearGradient colors={colors} style={styles.quickActionCircle}>
+      <Ionicons name={icon} size={22} color="#FFFFFF" />
+    </LinearGradient>
+    <Text style={styles.quickActionLabel} numberOfLines={2}>{label}</Text>
   </Pressable>
 );
 
-// ==================== STYLES (updated with new entries) ====================
+// ==================== STYLES ====================
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 30,
   },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: theme.colors.background,
   },
   loadingText: {
-    marginTop: 10,
-    ...theme.typography.body,
+    marginTop: 12,
+    fontSize: 15,
     color: theme.colors.textSecondary,
+    fontWeight: '500',
   },
-  // Header (unchanged except maybe gradient colors)
+
+  // ─── Header ───
   headerContainer: {
-    marginBottom: 50,
+    marginBottom: 48,
   },
   headerGradient: {
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    paddingTop: Platform.OS === 'ios' ? 60 : 48,
     paddingHorizontal: 20,
-    paddingBottom: 50,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    paddingBottom: 56,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 28,
   },
-  iconButtonBlur: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  avatarButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   avatarText: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: 'white',
+  },
+  bellButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
   notificationDot: {
     position: 'absolute',
-    top: 10,
+    top: 11,
     right: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.error,
-    borderWidth: 1,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
     borderColor: 'white',
   },
   welcomeContainer: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
   greetingText: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.9)',
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.85)',
     marginBottom: 4,
+    fontWeight: '500',
   },
   welcomeName: {
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
     color: 'white',
     letterSpacing: -0.5,
+    marginBottom: 8,
   },
-  welcomeRole: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
+  empCodeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    gap: 6,
   },
+  empCodeText: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.95)',
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+
+  // ─── Status Card ───
   statusCardWrapper: {
     position: 'absolute',
-    bottom: -35,
+    bottom: -32,
     left: 20,
     right: 20,
   },
   statusCard: {
     backgroundColor: 'white',
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  statusRow: {
-    flex: 1,
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  statusInfo: {
-    // empty
-  },
+  statusLeft: {},
   statusLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
+    fontSize: 10,
+    color: theme.colors.textTertiary,
     marginBottom: 6,
-    fontWeight: '600',
-    textTransform: 'uppercase',
+    fontWeight: '700',
+    letterSpacing: 1,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: 20,
     alignSelf: 'flex-start',
   },
   statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginRight: 6,
+    marginRight: 8,
   },
   statusActive: {
     backgroundColor: '#ECFDF5',
@@ -631,7 +664,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
   },
   statusText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   statusTextActive: {
@@ -643,31 +676,32 @@ const styles = StyleSheet.create({
   timerContainer: {
     alignItems: 'flex-end',
     backgroundColor: '#EFF6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
   },
   timerLabel: {
-    fontSize: 10,
+    fontSize: 9,
     color: theme.colors.primary,
-    marginBottom: 2,
-    fontWeight: '600',
+    marginBottom: 3,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
   timerValue: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: theme.colors.primaryDark,
     fontVariant: ['tabular-nums'],
   },
-  // Main content
+
+  // ─── Main Content ───
   mainContent: {
     paddingHorizontal: 20,
-    marginTop: 10,
   },
   card: {
     backgroundColor: theme.colors.white,
     borderRadius: 20,
-    padding: 16,
+    padding: 18,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -676,34 +710,141 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
+    marginBottom: 16,
+    gap: 10,
+  },
+  cardHeaderIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: theme.colors.text,
+    letterSpacing: -0.2,
   },
-  // Month picker
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 14,
+    marginTop: 8,
+    letterSpacing: -0.2,
+  },
+
+  // ─── Quick Actions ───
+  quickActionsCard: {
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+  },
+  quickActionsTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 18,
+    letterSpacing: -0.2,
+    paddingLeft: 4,
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  quickActionItem: {
+    alignItems: 'center',
+    width: (width - 88) / 4,
+  },
+  quickActionPressed: {
+    opacity: 0.65,
+  },
+  quickActionCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+    ...theme.shadow.light,
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.text,
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+
+  // ─── Stats ───
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  statsCard: {
+    flex: 1,
+    backgroundColor: 'white',
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  statsIconBg: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  statsValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: theme.colors.text,
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  statsLabel: {
+    fontSize: 13,
+    color: theme.colors.textSecondary,
+    fontWeight: '500',
+  },
+
+  // ─── Month picker ───
   monthPickerCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
   },
   monthNavButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: theme.colors.primary + '10',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: theme.colors.primary + '12',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthCenterBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   monthYearText: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: theme.colors.text,
   },
-  // Chart card
+
+  // ─── Chart ───
   chartCard: {
-    paddingBottom: 20,
+    paddingBottom: 16,
+  },
+  chartWrapper: {
+    alignItems: 'center',
   },
   chartLoader: {
     height: 200,
@@ -711,106 +852,77 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chartLoaderText: {
-    marginTop: 8,
+    marginTop: 10,
     color: theme.colors.textSecondary,
+    fontSize: 13,
   },
   emptyChartContainer: {
-    height: 200,
+    height: 180,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyChartText: {
-    marginTop: 8,
-    color: theme.colors.textTertiary,
-    fontSize: 14,
-  },
-  topLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-  },
-  // Quick Actions (unchanged)
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.text,
-    marginBottom: 12,
-    marginTop: 24,
-  },
-  actionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  actionBtn: {
-    width: (width - 56) / 2,
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: theme.colors.white,
-    marginBottom: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadow.light,
-  },
-  actionBtnPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.text,
-    flex: 1,
-  },
-  // Stats (unchanged)
-  statsRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  statsCard: {
-    flex: 1,
-    backgroundColor: 'white',
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  statsIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  emptyChartIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: theme.colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
-  statsValue: {
-    fontSize: 24,
-    fontWeight: '700',
+  emptyChartTitle: {
+    fontSize: 15,
+    fontWeight: '600',
     color: theme.colors.text,
     marginBottom: 4,
   },
-  statsLabel: {
+  emptyChartText: {
     fontSize: 13,
+    color: theme.colors.textTertiary,
+  },
+  topLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  xAxisLabel: {
+    fontSize: 11,
     color: theme.colors.textSecondary,
     fontWeight: '500',
   },
-  // Profile Card (unchanged)
+  yAxisText: {
+    fontSize: 10,
+    color: theme.colors.textTertiary,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 16,
+    gap: 16,
+    flexWrap: 'wrap',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendText: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    fontWeight: '500',
+  },
+
+  // ─── Profile Card ───
   profileCard: {
     backgroundColor: 'white',
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 16,
-    marginTop: 24,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -819,13 +931,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   profileIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.primary,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 14,
   },
   profileDetails: {
     flex: 1,
@@ -834,84 +945,123 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: theme.colors.text,
+    marginBottom: 2,
   },
   profileRole: {
     fontSize: 13,
     color: theme.colors.textSecondary,
+    fontWeight: '400',
   },
-  // Celebrations (unchanged)
-  celebrationCardContainer: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadow.light,
+  profileChevron: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: theme.colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // ─── Celebrations ───
+  celebrationCard: {},
+  emptyStateContainer: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    gap: 8,
   },
   emptyStateText: {
     color: theme.colors.textTertiary,
-    fontStyle: 'italic',
     fontSize: 14,
     textAlign: 'center',
-    marginTop: 4,
   },
   celebrationSection: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
   celebrationSectionBorder: {
-    paddingTop: 12,
+    paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
   },
   celebrationLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: theme.colors.textSecondary,
-    marginBottom: 8,
-    textTransform: 'uppercase',
+    marginBottom: 10,
   },
   celebrationItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   celebrationAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
-  },
-  celebrationAvatarFuture: {
-    backgroundColor: '#E0F2FE',
+    marginRight: 12,
   },
   celebrationAvatarText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#D97706',
+  },
+  celebrationInfo: {
+    flex: 1,
   },
   celebrationName: {
     fontSize: 14,
     fontWeight: '600',
     color: theme.colors.text,
+    marginBottom: 2,
   },
   celebrationRole: {
     fontSize: 12,
     color: theme.colors.textTertiary,
+    fontWeight: '400',
   },
-  // Error card (unchanged)
+
+  // ─── Error Card ───
   errorCard: {
-    borderColor: theme.colors.error,
-    borderWidth: 1,
     alignItems: 'center',
+    padding: 28,
+    borderColor: theme.colors.error + '30',
   },
-  errorTitle: { ...theme.typography.h3, color: theme.colors.error, marginBottom: 8 },
-  errorText: { ...theme.typography.body, textAlign: 'center' },
-  retryBtn: { marginTop: 16, backgroundColor: theme.colors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
-  retryText: { color: 'white', fontWeight: 'bold' },
+  errorIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FEF2F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 6,
+  },
+  errorText: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  retryText: {
+    color: 'white',
+    fontWeight: '700',
+    fontSize: 14,
+  },
 });
 
 export default DashboardScreen;

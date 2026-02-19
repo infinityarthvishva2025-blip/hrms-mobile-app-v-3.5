@@ -122,33 +122,45 @@ const DailyReportFormScreen = ({ navigation }) => {
                 });
             }
 
-            // Send API request
-            await DailyReportService.sendDailyReport(formData);
+            // Step 1: Send daily report
+            try {
+                await DailyReportService.sendDailyReport(formData);
+            } catch (reportError) {
+                const msg =
+                    reportError?.response?.data?.message ||
+                    reportError?.response?.data ||
+                    reportError.message ||
+                    'Failed to submit daily report';
+                Alert.alert('Report Submission Failed', String(msg));
+                setSubmitting(false);
+                return;
+            }
 
-            // Perform checkout
-            await performCheckOut();
+            // Step 2: Perform geo checkout
+            try {
+                await performCheckOut();
+            } catch (checkoutError) {
+                Alert.alert(
+                    'Report Sent, Check-Out Failed',
+                    `Your daily report was submitted successfully, but check-out failed: ${checkoutError.message}. Please try checking out manually.`
+                );
+                setSubmitting(false);
+                return;
+            }
 
-            Alert.alert(
-                '✅ Success',
-                'Daily report submitted and check-out recorded successfully.',
-                [
-                    {
-                        text: 'OK',
-                        onPress: () => navigation.goBack(),
-                    },
-                ]
-            );
+            // Step 3: Navigate to Daily Summary
+            setSubmitting(false);
+            navigation.replace('DailySummary');
         } catch (error) {
             console.log('ERROR:', error?.response?.data || error.message);
 
             const msg =
-                error?.response?.data ||
                 error?.response?.data?.message ||
+                error?.response?.data ||
                 error.message ||
                 'Submission failed';
 
-            Alert.alert('Submission Failed', msg);
-        } finally {
+            Alert.alert('Submission Failed', String(msg));
             setSubmitting(false);
         }
     };

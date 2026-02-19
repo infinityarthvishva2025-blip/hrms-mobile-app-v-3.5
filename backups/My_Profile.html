@@ -1,0 +1,522 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Profile</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <div class="container py-4" id="profileContainer" style="display:none;">
+
+        <!-- HEADER -->
+        <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+            <h3 class="fw-bold">
+                <i class="fa-solid fa-id-card me-2"></i> My Profile
+            </h3>
+            <div>
+                <a id="editBtn"
+                   href="EditEmployee.html?id=EMPLOYEE_ID"
+                   class="btn btn-warning btn-sm me-2">
+                    Edit
+                </a>
+                <a href="/Employees/Dashboard.html"
+                   class="btn btn-secondary btn-sm">
+                    Back
+                </a>
+            </div>
+        </div>
+
+        <!-- PROFILE -->
+        <div class="card shadow-sm mb-4 p-4">
+            <div class="row align-items-center">
+
+                <div class="col-md-3 text-center">
+                    <div class="d-flex justify-content-center">
+                        <div class="rounded-circle shadow border position-relative overflow-hidden d-flex align-items-center justify-content-center"
+                             style="width:150px;height:150px;background:#f8f9fa;">
+
+                            <img id="profileImage"
+                                 style="width:100%;height:100%;object-fit:cover;display:none;"
+                                 onerror="this.style.display='none'; document.getElementById('initials').style.display='flex';" />
+
+                            <div id="initials" style="
+                            position:absolute;
+                            inset:0;
+                            display:flex;
+                            align-items:center;
+                            justify-content:center;
+                            font-size:48px;
+                            font-weight:700;
+                            color:#6b7280;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <h5 class="mt-3 fw-bold" id="empName"></h5>
+                    <small class="text-muted" id="empCode"></small><br />
+                    <span class="badge bg-dark mt-1" id="empRole"></span>
+                </div>
+
+                <div class="col-md-9 border-start ps-4">
+                    <h5 class="fw-semibold mb-3">
+                        <i class="fa-solid fa-info-circle me-2"></i>Basic Details
+                    </h5>
+
+                    <div class="row g-3 small">
+                        <div class="col-md-4"><strong>Email:</strong><br /><span id="email"></span></div>
+                        <div class="col-md-4"><strong>Mobile:</strong><br /><span id="mobile"></span></div>
+                        <div class="col-md-4"><strong>Alt Mobile:</strong><br /><span id="altMobile"></span></div>
+                        <div class="col-md-4"><strong>Gender:</strong><br /><span id="gender"></span></div>
+                        <div class="col-md-4"><strong>DOB:</strong><br /><span id="dob"></span></div>
+                        <div class="col-md-4"><strong>Marital Status:</strong><br /><span id="marital"></span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADDRESS -->
+        <div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-location-dot me-2"></i>Address</h5>
+            <div class="row g-3 small">
+                <div class="col-md-6"><strong>Current:</strong><p id="address"></p></div>
+                <div class="col-md-6"><strong>Permanent:</strong><p id="permanentAddress"></p></div>
+            </div>
+        </div>
+
+        <!-- JOB -->
+        <div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-briefcase me-2"></i>Job Details</h5>
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>Joining:</strong><br /><span id="joining"></span></div>
+                <div class="col-md-4"><strong>Department:</strong><br /><span id="department"></span></div>
+                <div class="col-md-4"><strong>Position:</strong><br /><span id="position"></span></div>
+                <div class="col-md-4"><strong>Salary:</strong><br />₹<span id="salary"></span></div>
+                <div class="col-md-4"><strong>Experience:</strong><br /><span id="experience"></span></div>
+            </div>
+        </div>
+
+        <!-- EDUCATION -->
+        <div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-graduation-cap me-2"></i>Education</h5>
+
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>12th %:</strong> <span id="hsc"></span></div>
+                <div class="col-md-6"><a id="hscDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a></div>
+
+                <div class="col-md-4"><strong>Graduation:</strong> <span id="graduation"></span></div>
+                <div class="col-md-6"><a id="gradDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a></div>
+
+                <div class="col-md-4"><strong>Post Graduation:</strong> <span id="pg"></span></div>
+                <div class="col-md-6"><a id="pgDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a></div>
+            </div>
+        </div>
+
+        <!-- ID PROOFS -->
+        <div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-id-card me-2"></i>ID Proofs</h5>
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>Aadhaar:</strong><br /><span id="aadhaar"></span></div>
+                <div class="col-md-6"><a id="aadhaarDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View Aadhaar</a></div>
+
+                <div class="col-md-4"><strong>PAN:</strong><br /><span id="pan"></span></div>
+                <div class="col-md-6"><a id="panDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View PAN</a></div>
+            </div>
+        </div>
+
+        <!-- BANK -->
+        <div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-building-columns me-2"></i>Bank Details</h5>
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>Account Holder:</strong> <span id="accHolder"></span></div>
+                <div class="col-md-4"><strong>Bank:</strong> <span id="bank"></span></div>
+                <div class="col-md-4"><strong>Account:</strong> <span id="account"></span></div>
+                <div class="col-md-4"><strong>IFSC:</strong> <span id="ifsc"></span></div>
+                <div class="col-md-4"><strong>Branch:</strong> <span id="branch"></span></div>
+                <div class="col-md-4"><a id="passbookDoc" class="btn btn-outline-secondary btn-sm mt-2" target="_blank">View Passbook</a></div>
+            </div>
+
+            <!--<a id="passbookDoc" class="btn btn-outline-secondary btn-sm mt-2" target="_blank">View Passbook</a>-->
+        </div>
+
+    </div>
+
+    <script>
+        const PROFILE_API = "/api/employees/my-profile";
+        const DOCUMENT_API = "/api/employees/ViewDocument";
+
+        const el = id => document.getElementById(id);
+        const docUrl = (c, f) =>
+            f ? `${DOCUMENT_API}?empCode=${encodeURIComponent(c)}&fileName=${encodeURIComponent(f)}` : "#";
+
+        fetch(PROFILE_API)
+            .then(r => r.ok ? r.json() : location.href = "/Account/Login")
+            .then(e => {
+
+                // Show container
+                el("profileContainer").style.display = "block";
+
+                // ✅ FIXED: Always set real id from API
+                const editBtn = document.getElementById("editBtn");
+                if (editBtn && e.id) {
+                    editBtn.href = `EditEmployee.html?id=${e.id}`;
+                }
+
+                // Initials
+                const p = e.name.split(" ");
+                el("initials").innerText =
+                    (p[0][0] + (p.length > 1 ? p.at(-1)[0] : "")).toUpperCase();
+
+                // Profile image
+                if (e.profileImagePath) {
+                    el("profileImage").src =
+                        docUrl(e.employeeCode, e.profileImagePath);
+                    el("profileImage").style.display = "block";
+                    el("initials").style.display = "none";
+                }
+
+                // Basic Details
+                el("empName").innerText = e.name;
+                el("empCode").innerText = e.employeeCode;
+                el("empRole").innerText = e.role;
+                el("email").innerText = e.email;
+                el("mobile").innerText = e.mobileNumber;
+                el("altMobile").innerText = e.alternateMobileNumber || "-";
+                el("gender").innerText = e.gender || "-";
+                el("dob").innerText =
+                    e.dob_Date ? new Date(e.dob_Date).toLocaleDateString() : "-";
+                el("marital").innerText = e.maritalStatus || "-";
+
+                // Address
+                el("address").innerText = e.address || "-";
+                el("permanentAddress").innerText = e.permanentAddress || "-";
+
+                // Job
+                el("joining").innerText =
+                    e.joiningDate ? new Date(e.joiningDate).toLocaleDateString() : "-";
+                el("department").innerText = e.department || "-";
+                el("position").innerText = e.position || "-";
+                el("salary").innerText = e.salary ? e.salary.toLocaleString() : "-";
+                el("experience").innerText =
+                    e.totalExperienceYears > 0
+                        ? e.totalExperienceYears + " Years"
+                        : "Fresher";
+
+                // Education
+                el("hsc").innerText = e.hscPercent || "-";
+                el("graduation").innerText =
+                    e.graduationCourse
+                        ? `${e.graduationCourse} (${e.graduationPercent}%)`
+                        : "-";
+                el("pg").innerText =
+                    e.postGraduationCourse
+                        ? `${e.postGraduationCourse} (${e.postGraduationPercent}%)`
+                        : "-";
+
+                el("hscDoc").href =
+                    docUrl(e.employeeCode, e.twelfthMarksheetFilePath);
+                el("gradDoc").href =
+                    docUrl(e.employeeCode, e.graduationMarksheetFilePath);
+                el("pgDoc").href =
+                    docUrl(e.employeeCode, e.postGraduationMarksheetFilePath);
+
+                // ID Proof
+                el("aadhaar").innerText = e.aadhaarNumber || "-";
+                el("pan").innerText = e.panNumber || "-";
+                el("aadhaarDoc").href =
+                    docUrl(e.employeeCode, e.aadhaarFilePath);
+                el("panDoc").href =
+                    docUrl(e.employeeCode, e.panFilePath);
+
+                // Bank
+                el("accHolder").innerText = e.accountHolderName || "-";
+                el("bank").innerText = e.bankName || "-";
+                el("account").innerText = e.accountNumber || "-";
+                el("ifsc").innerText = e.ifsc || "-";
+                el("branch").innerText = e.branch || "-";
+                el("passbookDoc").href =
+                    docUrl(e.employeeCode, e.passbookFilePath);
+            });
+    </script>
+
+
+    <!--<script>
+        const PROFILE_API = "/api/employees/my-profile";
+        const DOCUMENT_API = "/api/employees/ViewDocument";
+
+        const el = id => document.getElementById(id);
+        const docUrl = (c, f) => f ? `${DOCUMENT_API}?empCode=${encodeURIComponent(c)}&fileName=${encodeURIComponent(f)}` : "#";
+
+        const id = new URLSearchParams(window.location.search).get("id");
+
+        // ✅ SAFE EDIT BUTTON LOGIC (ADDED)
+        if (id) {
+            const editBtn = document.getElementById("editBtn");
+            if (editBtn) {
+                editBtn.href = `EditEmployee.html?id=${id}`;
+            }
+        }
+
+        fetch(PROFILE_API)
+            .then(r => r.ok ? r.json() : location.href = "/Account/Login")
+            .then(e => {
+                el("profileContainer").style.display = "block";
+
+                // ✅ SAFE EDIT BUTTON LOGIC (ADDED)
+                if (id) {
+                    const editBtn = document.getElementById("editBtn");
+                    if (editBtn) {
+                        editBtn.href = `EditEmployee.html?id=${id}`;
+                    }
+                }
+
+                const p = e.name.split(" ");
+                el("initials").innerText = (p[0][0] + (p.length > 1 ? p.at(-1)[0] : "")).toUpperCase();
+
+                if (e.profileImagePath) {
+                    el("profileImage").src = docUrl(e.employeeCode, e.profileImagePath);
+                    el("profileImage").style.display = "block";
+                    el("initials").style.display = "none";
+                }
+
+                el("empName").innerText = e.name;
+                el("empCode").innerText = e.employeeCode;
+                el("empRole").innerText = e.role;
+                el("email").innerText = e.email;
+                el("mobile").innerText = e.mobileNumber;
+                el("altMobile").innerText = e.alternateMobileNumber || "-";
+                el("gender").innerText = e.gender;
+                el("dob").innerText = e.dob_Date ? new Date(e.dob_Date).toLocaleDateString() : "-";
+                el("marital").innerText = e.maritalStatus;
+                el("address").innerText = e.address || "-";
+                el("permanentAddress").innerText = e.permanentAddress || "-";
+                el("joining").innerText = e.joiningDate ? new Date(e.joiningDate).toLocaleDateString() : "-";
+                el("department").innerText = e.department;
+                el("position").innerText = e.position;
+                el("salary").innerText = e.salary?.toLocaleString();
+                el("experience").innerText = e.totalExperienceYears > 0 ? e.totalExperienceYears + " Years" : "Fresher";
+
+                el("hsc").innerText = e.hscPercent;
+                el("graduation").innerText = `${e.graduationCourse} (${e.graduationPercent}%)`;
+                el("pg").innerText = e.postGraduationCourse ? `${e.postGraduationCourse} (${e.postGraduationPercent}%)` : "-";
+
+                el("hscDoc").href = docUrl(e.employeeCode, e.twelfthMarksheetFilePath);
+                el("gradDoc").href = docUrl(e.employeeCode, e.graduationMarksheetFilePath);
+                el("pgDoc").href = docUrl(e.employeeCode, e.postGraduationMarksheetFilePath);
+
+                el("aadhaar").innerText = e.aadhaarNumber;
+                el("pan").innerText = e.panNumber;
+                el("aadhaarDoc").href = docUrl(e.employeeCode, e.aadhaarFilePath);
+                el("panDoc").href = docUrl(e.employeeCode, e.panFilePath);
+
+                el("accHolder").innerText = e.accountHolderName;
+                el("bank").innerText = e.bankName;
+                el("account").innerText = e.accountNumber;
+                el("ifsc").innerText = e.ifsc;
+                el("branch").innerText = e.branch;
+                el("passbookDoc").href = docUrl(e.employeeCode, e.passbookFilePath);
+            });
+    </script>-->
+
+</body>
+</html>
+
+<!--<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Profile</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+    <div class="container py-4" id="profileContainer" style="display:none;">-->
+<!-- HEADER -->
+<!--<div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+    <h3 class="fw-bold">
+        <i class="fa-solid fa-id-card me-2"></i> My Profile
+    </h3>
+</div>-->
+<!-- PROFILE -->
+<!--<div class="card shadow-sm mb-4 p-4">
+    <div class="row align-items-center">
+
+        <div class="col-md-3 text-center">
+            <div class="d-flex justify-content-center">
+                <div class="rounded-circle shadow border position-relative overflow-hidden d-flex align-items-center justify-content-center"
+                     style="width:150px;height:150px;background:#f8f9fa;">
+
+                    <img id="profileImage"
+                         style="width:100%;height:100%;object-fit:cover;display:none;"
+                         onerror="this.style.display='none'; document.getElementById('initials').style.display='flex';" />
+
+                    <div id="initials" style="
+                    position:absolute;
+                    inset:0;
+                    display:flex;
+                    align-items:center;
+                    justify-content:center;
+                    font-size:48px;
+                    font-weight:700;
+                    color:#6b7280;">
+                    </div>
+                </div>
+            </div>
+
+            <h5 class="mt-3 fw-bold" id="empName"></h5>
+            <small class="text-muted" id="empCode"></small><br />
+            <span class="badge bg-dark mt-1" id="empRole"></span>
+        </div>
+
+        <div class="col-md-9 border-start ps-4">
+            <h5 class="fw-semibold mb-3">
+                <i class="fa-solid fa-info-circle me-2"></i>Basic Details
+            </h5>
+
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>Email:</strong><br /><span id="email"></span></div>
+                <div class="col-md-4"><strong>Mobile:</strong><br /><span id="mobile"></span></div>
+                <div class="col-md-4"><strong>Alt Mobile:</strong><br /><span id="altMobile"></span></div>
+                <div class="col-md-4"><strong>Gender:</strong><br /><span id="gender"></span></div>
+                <div class="col-md-4"><strong>DOB:</strong><br /><span id="dob"></span></div>
+                <div class="col-md-4"><strong>Marital Status:</strong><br /><span id="marital"></span></div>
+            </div>
+        </div>
+    </div>
+</div>-->
+<!-- ADDRESS -->
+<!--<div class="card shadow-sm mb-4 p-4">
+    <h5 class="fw-semibold mb-3"><i class="fa-solid fa-location-dot me-2"></i>Address</h5>
+    <div class="row g-3 small">
+        <div class="col-md-6"><strong>Current:</strong><p id="address"></p></div>
+        <div class="col-md-6"><strong>Permanent:</strong><p id="permanentAddress"></p></div>
+    </div>
+</div>-->
+<!-- JOB -->
+<!--<div class="card shadow-sm mb-4 p-4">
+    <h5 class="fw-semibold mb-3"><i class="fa-solid fa-briefcase me-2"></i>Job Details</h5>
+    <div class="row g-3 small">
+        <div class="col-md-4"><strong>Joining:</strong><br /><span id="joining"></span></div>
+        <div class="col-md-4"><strong>Department:</strong><br /><span id="department"></span></div>
+        <div class="col-md-4"><strong>Position:</strong><br /><span id="position"></span></div>
+        <div class="col-md-4"><strong>Salary:</strong><br />₹<span id="salary"></span></div>
+        <div class="col-md-4"><strong>Experience:</strong><br /><span id="experience"></span></div>
+    </div>
+</div>-->
+<!-- EDUCATION -->
+<!--<div class="card shadow-sm mb-4 p-4">
+    <h5 class="fw-semibold mb-3"><i class="fa-solid fa-graduation-cap me-2"></i>Education</h5>
+
+    <div class="row g-3 small">
+        <div class="col-md-4"><strong>12th %:</strong> <span id="hsc"></span></div>
+        <div class="col-md-6">
+            <strong>12th Marksheet:</strong><br />
+            <a id="hscDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a>
+        </div>
+
+        <div class="col-md-4"><strong>Graduation:</strong> <span id="graduation"></span></div>
+        <div class="col-md-6">
+            <strong>Graduation Marksheet:</strong><br />
+            <a id="gradDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a>
+        </div>
+
+        <div class="col-md-4"><strong>Post Graduation:</strong> <span id="pg"></span></div>
+        <div class="col-md-6">
+            <strong>PG Marksheet:</strong><br />
+            <a id="pgDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View</a>
+        </div>
+    </div>
+</div>-->
+<!-- ID PROOFS -->
+<!--<div class="card shadow-sm mb-4 p-4">
+    <h5 class="fw-semibold mb-3"><i class="fa-solid fa-id-card me-2"></i>ID Proofs</h5>
+    <div class="row g-3 small">
+        <div class="col-md-4"><strong>Aadhaar:</strong><br /><span id="aadhaar"></span></div>
+        <div class="col-md-6"><a id="aadhaarDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View Aadhaar</a></div>
+
+        <div class="col-md-4"><strong>PAN:</strong><br /><span id="pan"></span></div>
+        <div class="col-md-6"><a id="panDoc" class="btn btn-outline-secondary btn-sm mt-1" target="_blank">View PAN</a></div>
+    </div>
+</div>-->
+<!-- BANK -->
+<!--<div class="card shadow-sm mb-4 p-4">
+            <h5 class="fw-semibold mb-3"><i class="fa-solid fa-building-columns me-2"></i>Bank Details</h5>
+            <div class="row g-3 small">
+                <div class="col-md-4"><strong>Account Holder:</strong> <span id="accHolder"></span></div>
+                <div class="col-md-4"><strong>Bank:</strong> <span id="bank"></span></div>
+                <div class="col-md-4"><strong>Account:</strong> <span id="account"></span></div>
+                <div class="col-md-4"><strong>IFSC:</strong> <span id="ifsc"></span></div>
+                <div class="col-md-4"><strong>Branch:</strong> <span id="branch"></span></div>
+            </div>
+
+            <a id="passbookDoc" class="btn btn-outline-secondary btn-sm mt-2" target="_blank">View Passbook</a>
+        </div>
+
+    </div>
+
+    <script>
+        debugger;
+        const PROFILE_API = "/api/employees/my-profile";
+        const DOCUMENT_API = "/api/employees/ViewDocument";
+        //const token = localStorage.getItem("authToken");
+
+        //if (!token) location.href = "/Account/Login";
+
+        const $ = id => document.getElementById(id);
+        const doc = (c, f) => f ? `${DOCUMENT_API}?empCode=${encodeURIComponent(c)}&fileName=${encodeURIComponent(f)}` : "";
+
+        fetch(PROFILE_API, { headers: { Authorization: "Bearer "  } })
+            .then(r => r.ok ? r.json() : location.href = "/Account/Login")
+            .then(e => {
+                $("profileContainer").style.display = "block";
+
+                const p = e.name.split(" ");
+                $("initials").innerText = (p[0][0] + (p.length > 1 ? p.at(-1)[0] : "")).toUpperCase();
+
+                if (e.profileImagePath) { $("profileImage").src = doc(e.employeeCode, e.profileImagePath); $("profileImage").style.display = "block"; $("initials").style.display = "none"; }
+
+                $("empName").innerText = e.name;
+                $("empCode").innerText = e.employeeCode;
+                $("empRole").innerText = e.role;
+                $("email").innerText = e.email;
+                $("mobile").innerText = e.mobileNumber;
+                $("altMobile").innerText = e.alternateMobileNumber || "-";
+                $("gender").innerText = e.gender;
+                $("dob").innerText = e.dob_Date ? new Date(e.dob_Date).toLocaleDateString() : "-";
+                $("marital").innerText = e.maritalStatus;
+                $("address").innerText = e.address || "-";
+                $("permanentAddress").innerText = e.permanentAddress || "-";
+                $("joining").innerText = e.joiningDate ? new Date(e.joiningDate).toLocaleDateString() : "-";
+                $("department").innerText = e.department;
+                $("position").innerText = e.position;
+                $("salary").innerText = e.salary?.toLocaleString();
+                $("experience").innerText = e.totalExperienceYears > 0 ? e.totalExperienceYears + " Years" : "Fresher";
+
+                $("hsc").innerText = e.hscPercent;
+                $("graduation").innerText = `${e.graduationCourse} (${e.graduationPercent}%)`;
+                $("pg").innerText = e.postGraduationCourse ? `${e.postGraduationCourse} (${e.postGraduationPercent}%)` : "-";
+
+                $("hscDoc").href = doc(e.employeeCode, e.twelfthMarksheetFilePath);
+                $("gradDoc").href = doc(e.employeeCode, e.graduationMarksheetFilePath);
+                $("pgDoc").href = doc(e.employeeCode, e.postGraduationMarksheetFilePath);
+
+                $("aadhaar").innerText = e.aadhaarNumber;
+                $("pan").innerText = e.panNumber;
+                $("aadhaarDoc").href = doc(e.employeeCode, e.aadhaarFilePath);
+                $("panDoc").href = doc(e.employeeCode, e.panFilePath);
+
+                $("accHolder").innerText = e.accountHolderName;
+                $("bank").innerText = e.bankName;
+                $("account").innerText = e.accountNumber;
+                $("ifsc").innerText = e.ifsc;
+                $("branch").innerText = e.branch;
+                $("passbookDoc").href = doc(e.employeeCode, e.passbookFilePath);
+            });
+    </script>
+
+</body>
+</html>-->

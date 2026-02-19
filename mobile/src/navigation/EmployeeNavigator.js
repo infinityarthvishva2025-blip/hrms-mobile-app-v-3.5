@@ -13,6 +13,7 @@ import ProfileScreen from '../screens/employee/ProfileScreen';
 // Attendance Stack Screens
 import AttendanceSummaryScreen from '../screens/employee/attendance/AttendanceSummaryScreen';
 import DailyReportFormScreen from '../screens/employee/attendance/DailyReportFormScreen';
+import DailySummaryScreen from '../screens/employee/attendance/DailySummaryScreen';
 import MarkAttendanceScreen from '../screens/employee/attendance/MarkAttendanceScreen';
 import RegularizationScreen from '../screens/employee/attendance/RegularizationScreen';
 
@@ -32,6 +33,7 @@ import GurukulScreen from '../screens/employee/gurukul/GurukulScreen';
 import DailyReportsScreen from '../screens/employee/reports/DailyReportsScreen';
 import ResignationScreen from '../screens/employee/resignation/ResignationScreen';
 import SettingsScreen from '../screens/employee/SettingsScreen';
+import EditProfileScreen from '../screens/employee/EditProfileScreen';
 
 import theme from '../constants/theme';
 import AttSummary from '../screens/employee/attendance/attSummary';
@@ -52,6 +54,7 @@ const AttendanceStack = () => (
         <Stack.Screen name="MarkAttendance" component={MarkAttendanceScreen} options={{ headerShown: false }} />
         <Stack.Screen name="AttendanceSummaryy" component={AttendanceSummaryScreen} options={{ headerShown: false }} />
         <Stack.Screen name="DailyReportForm" component={DailyReportFormScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="DailySummary" component={DailySummaryScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Regularization" component={RegularizationScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
 );
@@ -83,9 +86,9 @@ const MoreStack = () => (
     >
         <Stack.Screen name="MoreMenu" component={MoreMenuScreen} options={{ headerShown: false }} />
 
-        {/* Profile Screens moved here */}
-        {/* ProfileScreen has a custom header, so we hide the navigator header */}
+        {/* Profile Screens */}
         <Stack.Screen name="ProfileScreen" component={ProfileScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ headerShown: false }} />
 
         {/* Legacy screens that still need headers */}
         <Stack.Screen name="Payslips" component={PayslipsScreen} options={{ title: 'Payslips' }} />

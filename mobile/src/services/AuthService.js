@@ -62,6 +62,12 @@ const AuthService = {
         const response = await api.get("/api/dashboard/profile");
         return response.data;
     },
+
+    // 🔹 RESET PASSWORD
+    forgotPassword: async (data) => {
+        const response = await api.post("/auth/reset-password", data);
+        return response.data;
+    },
 };
 
 export default AuthService;

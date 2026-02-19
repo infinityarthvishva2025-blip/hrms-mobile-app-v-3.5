@@ -208,6 +208,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const resetPassword = async (employeeCode, newPassword, confirmPassword) => {
+    try {
+      const data = await AuthService.forgotPassword({
+        employeeCode,
+        newPassword,
+        confirmPassword,
+      });
+      return { success: true, message: data?.message || 'Password reset successfully' };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Failed to reset password',
+      };
+    }
+  };
+
   // --- LOGOUT: clears ONLY auth data, NOT attendance data ---
   const logout = async () => {
     try {
@@ -238,6 +254,7 @@ export const AuthProvider = ({ children }) => {
       verifyOtp,
       completeRegistration,
       fetchUserProfile,
+      resetPassword,
     }),
     [user, token, role, loading, registerToken]
   );

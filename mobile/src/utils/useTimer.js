@@ -8,7 +8,7 @@
  *  • Elapsed  (seconds since check-in)
  *
  * Handles interval creation, cleanup, and stale closure
- * avoidance via refs.
+ * avoidance via refs. Fires onComplete only once.
  * ─────────────────────────────────────────────────────────
  */
 import { useEffect, useRef, useCallback, useState } from 'react';
@@ -23,6 +23,7 @@ export const useTimer = (startTime, endTime, onTick, onComplete) => {
   const timerRef = useRef(null);
   const onTickRef = useRef(onTick);
   const onCompleteRef = useRef(onComplete);
+  const completedRef = useRef(false); // Ensures onComplete fires only once
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   // Keep callbacks fresh without re-creating the interval
@@ -43,6 +44,7 @@ export const useTimer = (startTime, endTime, onTick, onComplete) => {
 
   const startTimer = useCallback(() => {
     stopTimer(); // always clear previous
+    completedRef.current = false; // reset completion flag for new timer
 
     if (!endTime) return;
 
@@ -59,12 +61,10 @@ export const useTimer = (startTime, endTime, onTick, onComplete) => {
         setElapsedSeconds(elapsed);
       }
 
-      if (remaining <= 0) {
-        // Shift time is over but keep ticking elapsed
-        // Only fire onComplete once
-        if (timerRef.current) {
-          onCompleteRef.current?.();
-        }
+      if (remaining <= 0 && !completedRef.current) {
+        // Shift time is over — fire onComplete only once
+        completedRef.current = true;
+        onCompleteRef.current?.();
         // Don't stop the timer — keep tracking elapsed time
       }
     };

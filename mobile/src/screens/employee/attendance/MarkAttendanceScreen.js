@@ -5,16 +5,15 @@
  *
  * Features:
  *  • GEO CHECK-IN / GEO CHECK-OUT with prominent branding
- *  • Today's attendance details (inTime, outTime, hours, status)
- *  • Strict button visibility rules per API state
+ *  • Today's attendance details (inTime, outTime, hours)
  *  • Live countdown timer during active shift
  *  • Location coordinates and accuracy display
- *  • Loading / success / error feedback
+ *  • Animated pulsing live dot
+ *  • Clean swipe button interaction
  * ─────────────────────────────────────────────────────────
  */
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,6 +24,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 
 import theme from '../../../constants/theme';
 import { useAuth } from '../../../context/AuthContext';
@@ -51,17 +57,43 @@ const MarkAttendanceScreen = ({ navigation }) => {
     remainingSeconds,
     elapsedSeconds,
     loading,
-    todayRecord,
     markCheckIn,
-    syncWithServer,
   } = useAttendance();
 
   const [swipeLoading, setSwipeLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [swipeKey, setSwipeKey] = useState(0);
 
   // Live geo coordinates for display
   const [geoCoords, setGeoCoords] = useState(null);
   const [geoLoading, setGeoLoading] = useState(false);
+
+  // Pulsing live dot animation
+  const liveDotScale = useSharedValue(1);
+  const liveDotOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (attendanceStatus === 'CHECKED_IN') {
+      liveDotScale.value = withRepeat(
+        withTiming(1.8, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        true
+      );
+      liveDotOpacity.value = withRepeat(
+        withTiming(0.3, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        true
+      );
+    } else {
+      liveDotScale.value = 1;
+      liveDotOpacity.value = 1;
+    }
+  }, [attendanceStatus]);
+
+  const liveDotAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: liveDotScale.value }],
+    opacity: liveDotOpacity.value,
+  }));
 
   // ── Fetch location on mount for display ──
   const fetchLocationForDisplay = useCallback(async () => {
@@ -77,16 +109,10 @@ const MarkAttendanceScreen = ({ navigation }) => {
   }, []);
 
   useEffect(() => {
-    // Only fetch location if not yet checked out (still relevant)
     if (attendanceStatus !== 'CHECKED_OUT') {
       fetchLocationForDisplay();
     }
   }, [attendanceStatus, fetchLocationForDisplay]);
-
-  // Sync on mount
-  useEffect(() => {
-    syncWithServer();
-  }, []);
 
   // ── UI Helpers ──
   const getCurrentDate = () =>
@@ -116,20 +142,21 @@ const MarkAttendanceScreen = ({ navigation }) => {
     setSwipeLoading(true);
     await markCheckIn();
     setSwipeLoading(false);
+    setSwipeKey((k) => k + 1); // Reset swipe button after action
   };
 
   const handleCheckOut = () => {
     // Navigate to Daily Report form — check-out happens after report submission
     navigation.navigate('DailyReportForm');
+    setSwipeKey((k) => k + 1); // Reset swipe button
   };
 
   const onRefresh = async () => {
-   // setRefreshing(true);
-    //await syncWithServer();
-    // if (attendanceStatus !== 'CHECKED_OUT') {
-    //   await fetchLocationForDisplay();
-    // }
-    // setRefreshing(false);
+    setRefreshing(true);
+    if (attendanceStatus !== 'CHECKED_OUT') {
+      await fetchLocationForDisplay();
+    }
+    setRefreshing(false);
   };
 
   // ── Derived state ──
@@ -182,6 +209,7 @@ const MarkAttendanceScreen = ({ navigation }) => {
             </View>
             {isCheckedIn && (
               <View style={styles.liveBadge}>
+                <Animated.View style={[styles.liveDotOuter, liveDotAnimStyle]} />
                 <View style={styles.liveDot} />
                 <Text style={styles.liveText}>LIVE</Text>
               </View>
@@ -233,9 +261,11 @@ const MarkAttendanceScreen = ({ navigation }) => {
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Today's Status</Text>
               <Text style={styles.cardSubtitle}>
-                {todayRecord?.status
-                  ? `Status: ${todayRecord.status}`
-                  : 'No record yet'}
+                {isCheckedOut
+                  ? 'Shift completed'
+                  : isCheckedIn
+                    ? 'Currently working'
+                    : 'Not checked in yet'}
               </Text>
             </View>
           </View>
@@ -251,7 +281,7 @@ const MarkAttendanceScreen = ({ navigation }) => {
               <View>
                 <Text style={styles.statLabel}>In Time</Text>
                 <Text style={styles.statValue}>
-                  {todayRecord?.inTime || formatTime(checkInTime)}
+                  {formatTime(checkInTime)}
                 </Text>
               </View>
             </View>
@@ -265,20 +295,24 @@ const MarkAttendanceScreen = ({ navigation }) => {
               <View>
                 <Text style={styles.statLabel}>Out Time</Text>
                 <Text style={styles.statValue}>
-                  {todayRecord?.outTime || formatTime(checkOutTime)}
+                  {formatTime(checkOutTime)}
                 </Text>
               </View>
             </View>
           </View>
 
-          {/* Working Hours (shown when available) */}
-          {todayRecord?.workingHours && todayRecord.workingHours !== '--' && (
+          {/* Elapsed Hours (shown when checked out) */}
+          {isCheckedOut && checkInTime && checkOutTime && (
             <View style={styles.workingHoursContainer}>
               <View style={styles.workingHoursRow}>
                 <Ionicons name="hourglass" size={16} color={theme.colors.accent} />
-                <Text style={styles.workingHoursLabel}>Working Hours</Text>
+                <Text style={styles.workingHoursLabel}>Total Worked</Text>
               </View>
-              <Text style={styles.workingHoursValue}>{todayRecord.workingHours}</Text>
+              <Text style={styles.workingHoursValue}>
+                {formatCountdown(
+                  Math.floor((checkOutTime.getTime() - checkInTime.getTime()) / 1000)
+                )}
+              </Text>
             </View>
           )}
 
@@ -286,7 +320,7 @@ const MarkAttendanceScreen = ({ navigation }) => {
           {isCheckedIn && (
             <View style={styles.timerWrapper}>
               <Text style={styles.timerLabel}>
-                {remainingSeconds > 0 ? 'Shift Remaining' : 'Shift Completed'}
+                {remainingSeconds > 0 ? 'Shift Remaining' : 'Overtime'}
               </Text>
               <View style={styles.timerContainer}>
                 <Text style={styles.timerValue}>
@@ -332,6 +366,7 @@ const MarkAttendanceScreen = ({ navigation }) => {
                   loading={isProcessing}
                   gradientColors={[theme.colors.success, '#059669']}
                   iconName="finger-print"
+                  swipeKey={swipeKey}
                 />
               </View>
             )}
@@ -354,6 +389,7 @@ const MarkAttendanceScreen = ({ navigation }) => {
                   loading={isProcessing}
                   gradientColors={[theme.colors.error, '#DC2626']}
                   iconName="log-out"
+                  swipeKey={swipeKey}
                 />
               </View>
             )}
@@ -375,6 +411,14 @@ const MarkAttendanceScreen = ({ navigation }) => {
                 <Text style={styles.completedSubtext}>
                   You've completed your shift. Have a great rest of your day.
                 </Text>
+                <TouchableOpacity
+                  style={styles.viewSummaryBtn}
+                  onPress={() => navigation.navigate('DailySummary')}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="document-text" size={18} color={theme.colors.primary} />
+                  <Text style={styles.viewSummaryText}>View Today's Summary</Text>
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -499,15 +543,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#DEF7EC',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 12,
-    gap: 4,
+    gap: 5,
+    position: 'relative',
+  },
+  liveDotOuter: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.colors.success,
+    position: 'absolute',
+    left: 10,
   },
   liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: theme.colors.success,
   },
   liveText: {
@@ -701,6 +754,21 @@ const styles = StyleSheet.create({
     marginTop: 6,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  viewSummaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+  },
+  viewSummaryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: theme.colors.primary,
   },
 
   // Summary Button

@@ -2,7 +2,8 @@
  * locationUtils.js
  * ─────────────────────────────────────────────────────────
  * Reusable geo‑location utilities with caching, permission
- * handling, and error resilience.
+ * handling, mock location detection, accuracy thresholds,
+ * and error resilience.
  * ─────────────────────────────────────────────────────────
  */
 import * as Location from 'expo-location';
@@ -12,6 +13,9 @@ import { Alert, Linking, Platform } from 'react-native';
 let lastLocation = null;
 let lastLocationTimestamp = 0;
 const LOCATION_CACHE_MAX_AGE = 60 * 1000; // 1 minute
+
+// GPS accuracy threshold for attendance operations (meters)
+const ACCURACY_THRESHOLD_METERS = 100;
 
 // ──────────────────────────────────────────────────────────
 // Permission Handling
@@ -51,6 +55,28 @@ export const requestLocationPermission = async () => {
 };
 
 // ──────────────────────────────────────────────────────────
+// Mock Location Detection
+// ──────────────────────────────────────────────────────────
+
+/**
+ * Checks if the given location is mocked/spoofed.
+ * On Android, the `mocked` flag is set to true if a mock provider is active.
+ * On iOS, mock locations are not easily detectable, so we rely on accuracy heuristics.
+ *
+ * @param {object} locationResult - raw expo-location result
+ * @returns {boolean} true if location appears to be mocked
+ */
+const isMockLocation = (locationResult) => {
+  if (Platform.OS === 'android') {
+    // expo-location exposes `mocked` on Android
+    return locationResult?.mocked === true;
+  }
+  // iOS: no reliable flag — we use accuracy heuristics instead
+  // (handled by accuracy threshold check below)
+  return false;
+};
+
+// ──────────────────────────────────────────────────────────
 // Location Fetching (with caching)
 // ──────────────────────────────────────────────────────────
 
@@ -66,7 +92,7 @@ export const getCurrentLocation = async (options = {}) => {
   const {
     useCache = true,
     maxAgeMs = LOCATION_CACHE_MAX_AGE,
-    timeoutMs = 10000,
+    timeoutMs = 15000,
   } = options;
 
   // 1. Check cache
@@ -96,6 +122,7 @@ export const getCurrentLocation = async (options = {}) => {
       latitude: location.coords.latitude,
       longitude: location.coords.longitude,
       accuracy: location.coords.accuracy,
+      mocked: location.mocked || false,
     };
 
     // Update cache
@@ -120,6 +147,46 @@ export const getCurrentLocation = async (options = {}) => {
   }
 };
 
+// ──────────────────────────────────────────────────────────
+// Strict Location for Attendance (Mock + Accuracy checks)
+// ──────────────────────────────────────────────────────────
+
+/**
+ * Gets location strictly for attendance operations.
+ * Enforces:
+ *  - No mock/spoofed locations
+ *  - GPS accuracy within ACCURACY_THRESHOLD_METERS
+ *
+ * @returns {Promise<{latitude: number, longitude: number, accuracy: number} | null>}
+ */
+export const getLocationForAttendance = async () => {
+  const location = await getCurrentLocation({ useCache: false, timeoutMs: 15000 });
+
+  if (!location) return null;
+
+  // Check for mock/spoofed location
+  if (location.mocked) {
+    Alert.alert(
+      '⚠️ Mock Location Detected',
+      'Your device appears to be using a fake/mock location. Geo attendance cannot be recorded with spoofed GPS data. Please disable any mock location apps and try again.',
+      [{ text: 'OK' }]
+    );
+    return null;
+  }
+
+  // Check GPS accuracy threshold
+  if (location.accuracy > ACCURACY_THRESHOLD_METERS) {
+    Alert.alert(
+      'Low GPS Accuracy',
+      `Your current GPS accuracy is ±${Math.round(location.accuracy)}m, which is too low for attendance recording (requires ±${ACCURACY_THRESHOLD_METERS}m or better).\n\nTry moving to an open area or wait for better GPS signal.`,
+      [{ text: 'OK' }]
+    );
+    return null;
+  }
+
+  return location;
+};
+
 /**
  * Clears the cached location (useful after check‑out or manual refresh).
  */
@@ -129,7 +196,7 @@ export const clearLocationCache = () => {
 };
 
 // ──────────────────────────────────────────────────────────
-// Formatting Helpers (unchanged but kept for completeness)
+// Formatting Helpers
 // ──────────────────────────────────────────────────────────
 export const formatCoordinates = (latitude, longitude) => {
   if (latitude == null || longitude == null) return 'Fetching...';

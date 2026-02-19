@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
     View,
     Text,
@@ -10,7 +10,9 @@ import {
     ActivityIndicator,
     Keyboard,
     TouchableOpacity,
-    Image
+    Image,
+    Modal,
+    Dimensions
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import theme from '../../../constants/theme';
@@ -18,22 +20,41 @@ import { useAuth } from '../../../context/AuthContext';
 import GradientButton from '../../../components/common/GradientButton';
 import { LinearGradient } from 'expo-linear-gradient';
 
-const LoginScreen = () => {
-    const { login } = useAuth();
+const { width } = Dimensions.get('window');
 
-    // Form State
+const LoginScreen = () => {
+    const { login, resetPassword } = useAuth();
+
+    // Login Form State
     const [userId, setUserId] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
-    const handleLogin = async () => {
+    // Forgot Password Modal State
+    const [forgotModalVisible, setForgotModalVisible] = useState(false);
+    const [forgotEmpCode, setForgotEmpCode] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [showForgotPasswords, setShowForgotPasswords] = useState(false);
+    const [forgotLoading, setForgotLoading] = useState(false);
+    const [forgotError, setForgotError] = useState('');
+    const [forgotSuccess, setForgotSuccess] = useState('');
+
+    // Pre-fill forgot password field with current userId when modal opens
+    useEffect(() => {
+        if (forgotModalVisible) {
+            setForgotEmpCode(userId);
+        }
+    }, [forgotModalVisible, userId]);
+
+    const handleLogin = useCallback(async () => {
         Keyboard.dismiss();
         setError('');
 
         if (!userId.trim() || !password) {
-            setError('Please enter both User ID and Password');
+            setError('Please enter both Employee Code and Password');
             return;
         }
 
@@ -43,114 +64,288 @@ const LoginScreen = () => {
             if (!result.success) {
                 setError(result.message || 'Login failed');
             }
-            // Success redirect handled automatically by RootNavigator
         } catch (err) {
             setError('An unexpected error occurred. Please try again.');
         } finally {
             setLoading(false);
         }
-    };
+    }, [userId, password, login]);
+
+    const handleForgotPassword = useCallback(async () => {
+        setForgotError('');
+        setForgotSuccess('');
+
+        if (!forgotEmpCode.trim() || !newPassword || !confirmPassword) {
+            setForgotError('All fields are required');
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            setForgotError('Passwords do not match');
+            return;
+        }
+
+        if (newPassword.length < 6) {
+            setForgotError('Password must be at least 6 characters');
+            return;
+        }
+
+        setForgotLoading(true);
+        try {
+            const result = await resetPassword(forgotEmpCode.trim(), newPassword, confirmPassword);
+            if (result.success) {
+                setForgotSuccess('Password reset successfully!');
+                setTimeout(() => {
+                    closeForgotModal();
+                }, 100);
+            } else {
+                setForgotError(result.message || 'Failed to reset password');
+            }
+        } catch (err) {
+            setForgotError('An unexpected error occurred. Please try again.');
+        } finally {
+            setForgotLoading(false);
+        }
+    }, [forgotEmpCode, newPassword, confirmPassword, resetPassword]);
+
+    const closeForgotModal = useCallback(() => {
+        setForgotModalVisible(false);
+        setForgotEmpCode('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setForgotError('');
+        setForgotSuccess('');
+    }, []);
+
+    const openForgotModal = useCallback(() => {
+        setForgotModalVisible(true);
+    }, []);
 
     return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={styles.container}
         >
-            {/* <LinearGradient
-                colors={theme.colors.gradientHeader}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
+            <LinearGradient
+                colors={['#F9FAFB', '#F3F4F6']}
+                style={styles.backgroundGradient}
             >
-                <View style={styles.headerContent}>
-                    <Ionicons name="briefcase" size={60} color="white" />
-                    <Text style={styles.appTitle}>HRMS Portal</Text>
-                    <Text style={styles.appSubtitle}>Employee & HR Management System</Text>
-                </View>
-            </LinearGradient> */}
-
-                      {/* Logo at the top */}
-                      <View style={styles.logoContainer}>
-                        <Image
-                          source={require('../../../../assets/images/infinity-logo.png')}
-                          style={styles.logo}
-                          resizeMode="contain"
-                        />
-                      </View>
-
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-            >
-                <View style={styles.formContainer}>
-                    <Text style={styles.welcomeTitle}>Welcome Back</Text>
-                    <Text style={styles.welcomeSubtitle}>Sign in to access your portal</Text>
-
-                    {error ? (
-                        <View style={styles.errorContainer}>
-                            <Ionicons name="alert-circle" size={20} color={theme.colors.error} />
-                            <Text style={styles.errorText}>{error}</Text>
-                        </View>
-                    ) : null}
-
-                    <View style={styles.inputContainer}>
-                        <Text style={styles.label}>User ID</Text>
-                        <View style={styles.inputWrapper}>
-                            <Ionicons name="person-outline" size={20} color={theme.colors.textSecondary} style={styles.inputIcon} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Enter your User ID (e.g., IA00087)"
-                                value={userId}
-                                onChangeText={setUserId}
-                                autoCapitalize="characters"
-                                placeholderTextColor={theme.colors.textSecondary}
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={styles.content}>
+                        {/* Logo Section */}
+                        <View style={styles.logoContainer}>
+                            <Image
+                                source={require('../../../../assets/images/infinity-logo.png')}
+                                style={styles.logo}
+                                resizeMode="contain"
                             />
                         </View>
-                    </View>
 
-                    <View style={styles.inputContainer}>
-                        <Text style={styles.label}>Password</Text>
-                        <View style={styles.inputWrapper}>
-                            <Ionicons name="lock-closed-outline" size={20} color={theme.colors.textSecondary} style={styles.inputIcon} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Enter your password"
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!showPassword}
-                                placeholderTextColor={theme.colors.textSecondary}
-                            />
-                            <TouchableOpacity
-                                onPress={() => setShowPassword(prev => !prev)}
-                                style={styles.eyeIcon}
-                                activeOpacity={0.7}
-                            >
-                                <Ionicons
-                                    name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                                    size={20}
-                                    color={theme.colors.textSecondary}
-                                />
-                            </TouchableOpacity>
+                        {/* Welcome Header */}
+                        <View style={styles.welcomeContainer}>
+                            <Text style={styles.welcomeTitle}>Welcome back</Text>
+                            <Text style={styles.welcomeSubtitle}>Sign in to your account</Text>
                         </View>
-                    </View>
 
-                    <GradientButton
-                        title={loading ? "Signing In..." : "Sign In"}
-                        onPress={handleLogin}
-                        disabled={loading}
-                        loading={loading}
-                        style={styles.loginButton}
+                        {/* Login Card */}
+                        <View style={styles.card}>
+                            {error ? (
+                                <View style={styles.errorContainer}>
+                                    <Ionicons name="alert-circle" size={18} color={theme.colors.error} />
+                                    <Text style={styles.errorText}>{error}</Text>
+                                </View>
+                            ) : null}
+
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.label}>Employee Code</Text>
+                                <View style={[styles.inputWrapper, userId ? styles.inputFilled : null]}>
+                                    <Ionicons name="person-outline" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="e.g. IA00087"
+                                        value={userId}
+                                        onChangeText={setUserId}
+                                        autoCapitalize="characters"
+                                        autoCorrect={false}
+                                        importantForAutofill="noExcludeDescendants"
+                                        placeholderTextColor={theme.colors.textTertiary}
+                                    />
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <View style={styles.labelRow}>
+                                    <Text style={styles.label}>Password</Text>
+                                    <TouchableOpacity
+                                        onPress={openForgotModal}
+                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                    >
+                                        <Text style={styles.forgotPassLink}>Forgot?</Text>
+                                    </TouchableOpacity>
+                                </View>
+                                <View style={[styles.inputWrapper, password ? styles.inputFilled : null]}>
+                                    <Ionicons name="lock-closed-outline" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="Enter password"
+                                        value={password}
+                                        onChangeText={setPassword}
+                                        secureTextEntry={!showPassword}
+                                        autoCorrect={false}
+                                        importantForAutofill="noExcludeDescendants"
+                                        placeholderTextColor={theme.colors.textTertiary}
+                                    />
+                                    <TouchableOpacity
+                                        onPress={() => setShowPassword(prev => !prev)}
+                                        style={styles.eyeIcon}
+                                    >
+                                        <Ionicons
+                                            name={showPassword ? 'eye-outline' : 'eye-off-outline'}
+                                            size={18}
+                                            color={theme.colors.textSecondary}
+                                        />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <GradientButton
+                                title={loading ? "Verifying..." : "Sign In"}
+                                onPress={handleLogin}
+                                disabled={loading}
+                                loading={loading}
+                                style={styles.loginButton}
+                            />
+
+                            <View style={styles.divider}>
+                                <View style={styles.dividerLine} />
+                                <Text style={styles.dividerText}>secured by Infinity HRMS</Text>
+                                <View style={styles.dividerLine} />
+                            </View>
+                        </View>
+
+                        <Text style={styles.copyrightText}>© 2026 Infinity HRMS. All rights reserved.</Text>
+                    </View>
+                </ScrollView>
+            </LinearGradient>
+
+            {/* Forgot Password Modal */}
+            <Modal
+                visible={forgotModalVisible}
+                animationType="none"
+                transparent={true}
+                onRequestClose={closeForgotModal}
+            >
+                <View style={styles.modalOverlay}>
+                    <TouchableOpacity
+                        style={styles.modalDismissArea}
+                        activeOpacity={1}
+                        onPress={closeForgotModal}
                     />
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                        style={styles.modalContentWrapper}
+                    >
+                        <View style={styles.modalContent}>
+                            <View style={styles.modalHeader}>
+                                <Text style={styles.modalTitle}>Reset password</Text>
+                                <TouchableOpacity onPress={closeForgotModal} style={styles.closeButton}>
+                                    <Ionicons name="close" size={22} color={theme.colors.text} />
+                                </TouchableOpacity>
+                            </View>
 
-                    <View style={styles.infoContainer}>
-                        <Ionicons name="information-circle-outline" size={18} color={theme.colors.info} />
-                        <Text style={styles.infoText}>
-                            Use your employee credentials to access the HRMS portal
-                        </Text>
-                    </View>
+                            {forgotError ? (
+                                <View style={styles.modalErrorContainer}>
+                                    <Ionicons name="alert-circle" size={16} color={theme.colors.error} />
+                                    <Text style={styles.modalErrorText}>{forgotError}</Text>
+                                </View>
+                            ) : null}
+
+                            {forgotSuccess ? (
+                                <View style={styles.successContainer}>
+                                    <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
+                                    <Text style={styles.successText}>{forgotSuccess}</Text>
+                                </View>
+                            ) : null}
+
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>Employee Code</Text>
+                                <View style={styles.modalInputWrapper}>
+                                    <Ionicons name="id-card-outline" size={16} color={theme.colors.textSecondary} style={styles.modalIcon} />
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="Enter your employee code"
+                                        value={forgotEmpCode}
+                                        onChangeText={setForgotEmpCode}
+                                        autoCapitalize="characters"
+                                        autoCorrect={false}
+                                        placeholderTextColor={theme.colors.textTertiary}
+                                    />
+                                </View>
+                            </View>
+
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>New Password</Text>
+                                <View style={styles.modalInputWrapper}>
+                                    <Ionicons name="lock-closed-outline" size={16} color={theme.colors.textSecondary} style={styles.modalIcon} />
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="At least 6 characters"
+                                        value={newPassword}
+                                        onChangeText={setNewPassword}
+                                        secureTextEntry={!showForgotPasswords}
+                                        placeholderTextColor={theme.colors.textTertiary}
+                                    />
+                                </View>
+                            </View>
+
+                            <View style={styles.modalInputGroup}>
+                                <Text style={styles.modalLabel}>Confirm Password</Text>
+                                <View style={styles.modalInputWrapper}>
+                                    <Ionicons name="shield-checkmark-outline" size={16} color={theme.colors.textSecondary} style={styles.modalIcon} />
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="Re-enter new password"
+                                        value={confirmPassword}
+                                        onChangeText={setConfirmPassword}
+                                        secureTextEntry={!showForgotPasswords}
+                                        placeholderTextColor={theme.colors.textTertiary}
+                                    />
+                                    <TouchableOpacity onPress={() => setShowForgotPasswords(!showForgotPasswords)}>
+                                        <Ionicons
+                                            name={showForgotPasswords ? "eye-outline" : "eye-off-outline"}
+                                            size={16}
+                                            color={theme.colors.textSecondary}
+                                        />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <View style={styles.modalActionRow}>
+                                <TouchableOpacity
+                                    onPress={closeForgotModal}
+                                    style={styles.modalCancelButton}
+                                >
+                                    <Text style={styles.modalCancelText}>Cancel</Text>
+                                </TouchableOpacity>
+
+                                <View style={{ flex: 2 }}>
+                                    <GradientButton
+                                        title={forgotLoading ? "Processing..." : "Update Password"}
+                                        onPress={handleForgotPassword}
+                                        disabled={forgotLoading || !!forgotSuccess}
+                                        loading={forgotLoading}
+                                        style={styles.modalSubmitButton}
+                                    />
+                                </View>
+                            </View>
+                        </View>
+                    </KeyboardAvoidingView>
                 </View>
-            </ScrollView>
+            </Modal>
         </KeyboardAvoidingView>
     );
 };
@@ -158,130 +353,269 @@ const LoginScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: theme.colors.background,
+        backgroundColor: '#F9FAFB',
     },
-    headerGradient: {
-        paddingTop: Platform.OS === 'ios' ? 60 : 40,
-        paddingBottom: 40,
-        paddingHorizontal: theme.spacing.lg,
-    },
-    headerContent: {
-        alignItems: 'center',
-    },
-    appTitle: {
-        ...theme.typography.h1,
-        color: theme.colors.white,
-        marginTop: theme.spacing.md,
-        fontWeight: '800',
-    },
-    appSubtitle: {
-        ...theme.typography.caption,
-        color: 'rgba(255, 255, 255, 0.9)',
-        marginTop: theme.spacing.xs,
-        fontWeight: '500',
+    backgroundGradient: {
+        flex: 1,
     },
     scrollContent: {
         flexGrow: 1,
-        paddingHorizontal: theme.spacing.lg,
-        paddingTop: theme.spacing.xl,
+        paddingBottom: 24,
     },
-    formContainer: {
+    content: {
         flex: 1,
+        paddingHorizontal: 20,
+    },
+    logoContainer: {
+        alignItems: 'center',
+        marginTop: 60,
+        marginBottom: 20,
+    },
+    logo: {
+        width: 140,
+        height: 60,
+    },
+    welcomeContainer: {
+        marginBottom: 32,
     },
     welcomeTitle: {
-        ...theme.typography.h2,
-        color: theme.colors.text,
-        marginBottom: theme.spacing.xs,
+        fontSize: 28,
+        fontWeight: '700',
+        color: '#111827',
+        marginBottom: 4,
+        letterSpacing: -0.5,
     },
     welcomeSubtitle: {
-        ...theme.typography.body,
-        color: theme.colors.textSecondary,
-        marginBottom: theme.spacing.xl,
+        fontSize: 15,
+        color: '#6B7280',
     },
-    inputContainer: {
-        marginBottom: theme.spacing.lg,
+    card: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        padding: 24,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.03,
+        shadowRadius: 12,
+        elevation: 2,
+    },
+    inputGroup: {
+        marginBottom: 20,
+    },
+    labelRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 6,
     },
     label: {
-        ...theme.typography.label,
-        color: theme.colors.textSecondary,
-        marginBottom: theme.spacing.sm,
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#374151',
+    },
+    forgotPassLink: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: theme.colors.primary,
     },
     inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: theme.colors.white,
+        backgroundColor: '#F9FAFB',
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        height: 52,
         borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.md,
-        paddingHorizontal: theme.spacing.md,
-        ...theme.shadow.light,
+        borderColor: '#E5E7EB',
+    },
+    inputFilled: {
+        borderColor: theme.colors.primary,
+        backgroundColor: '#FFFFFF',
     },
     inputIcon: {
-        marginRight: theme.spacing.sm,
+        marginRight: 10,
     },
     input: {
         flex: 1,
-        paddingVertical: theme.spacing.md,
-        fontSize: 16,
-        color: theme.colors.text,
+        fontSize: 15,
+        color: '#111827',
+        height: '100%',
     },
     eyeIcon: {
-        padding: 8,
+        padding: 6,
     },
     loginButton: {
-        marginTop: theme.spacing.md,
-        marginBottom: theme.spacing.lg,
+        marginTop: 8,
+        height: 52,
+        borderRadius: 14,
     },
     errorContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FEE2E2',
-        padding: theme.spacing.md,
-        borderRadius: theme.borderRadius.sm,
-        marginBottom: theme.spacing.lg,
-        gap: 8,
+        backgroundColor: '#FEF2F2',
+        padding: 12,
+        borderRadius: 12,
+        marginBottom: 20,
+        borderWidth: 1,
+        borderColor: '#FEE2E2',
     },
     errorText: {
         flex: 1,
-        color: theme.colors.error,
-        fontSize: 14,
-        fontWeight: '500',
-    },
-      logoContainer: {
-        alignItems: 'center',
-        marginBottom: theme.spacing.xl,
-        width: '100%',
-      },
-      logo: {
-        width: 220,
-        height: 100,
-      },
-      card: {
-        width: '100%',
-        maxWidth: 400, // Limit width on larger screens
-        backgroundColor: theme.colors.surface,
-        borderRadius: 24,
-        padding: theme.spacing.xl,
-        ...theme.shadow.medium, // Assuming theme has shadow presets
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-        elevation: 8,
-      },
-    infoContainer: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        backgroundColor: '#DBEAFE',
-        padding: theme.spacing.md,
-        borderRadius: theme.borderRadius.sm,
-        gap: 8,
-    },
-    infoText: {
-        flex: 1,
-        color: theme.colors.info,
+        color: '#B91C1C',
         fontSize: 13,
-        lineHeight: 18,
+        fontWeight: '500',
+        marginLeft: 8,
+    },
+    divider: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 24,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#E5E7EB',
+    },
+    dividerText: {
+        fontSize: 11,
+        color: '#9CA3AF',
+        marginHorizontal: 12,
+        fontWeight: '500',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+    },
+    copyrightText: {
+        textAlign: 'center',
+        marginTop: 32,
+        color: '#9CA3AF',
+        fontSize: 11,
+        fontWeight: '400',
+    },
+
+    // Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalDismissArea: {
+        flex: 1,
+    },
+    modalContentWrapper: {
+        width: '100%',
+    },
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        padding: 24,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 12,
+        elevation: 10,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 24,
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: '#111827',
+    },
+    closeButton: {
+        backgroundColor: '#F3F4F6',
+        borderRadius: 20,
+        padding: 6,
+    },
+    modalErrorContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FEF2F2',
+        padding: 10,
+        borderRadius: 10,
+        marginBottom: 20,
+        borderWidth: 1,
+        borderColor: '#FEE2E2',
+    },
+    modalErrorText: {
+        flex: 1,
+        color: '#B91C1C',
+        fontSize: 13,
+        fontWeight: '500',
+        marginLeft: 8,
+    },
+    successContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F0FDF4',
+        padding: 12,
+        borderRadius: 12,
+        marginBottom: 20,
+        borderWidth: 1,
+        borderColor: '#DCFCE7',
+    },
+    successText: {
+        flex: 1,
+        color: '#166534',
+        fontSize: 13,
+        fontWeight: '500',
+        marginLeft: 8,
+    },
+    modalInputGroup: {
+        marginBottom: 18,
+    },
+    modalLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#374151',
+        marginBottom: 6,
+    },
+    modalInputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F9FAFB',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        height: 48,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    modalIcon: {
+        marginRight: 8,
+    },
+    modalInput: {
+        flex: 1,
+        fontSize: 15,
+        color: '#111827',
+        height: '100%',
+    },
+    modalActionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        marginTop: 16,
+    },
+    modalSubmitButton: {
+        height: 50,
+        borderRadius: 12,
+    },
+    modalCancelButton: {
+        flex: 1,
+        height: 50,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#F3F4F6',
+        borderRadius: 12,
+    },
+    modalCancelText: {
+        fontSize: 15,
+        color: '#4B5563',
+        fontWeight: '600',
     },
 });
 
